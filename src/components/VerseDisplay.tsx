@@ -18,6 +18,7 @@ interface VerseDisplayProps {
   isBlackout?: boolean
   fontSize?: number
   onTextAvailable?: (hasText: boolean) => void
+  onVerseSaved?: () => void
 }
 
 export default function VerseDisplay({
@@ -33,6 +34,7 @@ export default function VerseDisplay({
   isBlackout = false,
   fontSize = 100,
   onTextAvailable,
+  onVerseSaved,
 }: VerseDisplayProps) {
   const [isModal, setIsModal] = useState(false)
   const [isNavigating, setIsNavigating] = useState(false)
@@ -202,8 +204,6 @@ export default function VerseDisplay({
     }
   }, [fetchHighlights, verse])
 
-  // Track which verses have been saved to prevent redundant saves
-  const savedVersesRef = useRef<Set<string>>(new Set())
   // Track if default verse has been set to prevent repeated setting
   const defaultVerseSetRef = useRef<boolean>(false)
   
@@ -219,15 +219,10 @@ export default function VerseDisplay({
   const saveCurrentVerse = useCallback(async () => {
     if (!verse) return
 
-    // Skip if this verse was already saved in this session
-    const verseKey = `${verse.reference}-${verse.text.substring(0, 50)}`
-    if (savedVersesRef.current.has(verseKey)) {
-      console.log('Verse already saved, skipping:', verse.reference)
-      return
-    }
-
+    // Always save the verse to update the displayed_at timestamp for recent verses
+    // The database will handle duplicates with ON CONFLICT clause
     try {
-      await fetch('/api/verses', {
+      const response = await fetch('/api/verses', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -235,13 +230,41 @@ export default function VerseDisplay({
           verses: [verse],
         }),
       })
-      // Mark this verse as saved
-      savedVersesRef.current.add(verseKey)
-      console.log('Verse saved:', verse.reference)
+      
+      if (!response.ok) {
+        throw new Error(`API error: ${response.status}`)
+      }
+      
+      // Verse saved successfully
+      if (onVerseSaved) {
+        onVerseSaved()
+      }
     } catch (error) {
-      console.error('Failed to save verse:', error)
+      console.error('Failed to save verse to recent verses:', error)
+      
+      // Retry once after a short delay
+      setTimeout(async () => {
+        try {
+          const retryResponse = await fetch('/api/verses', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              reference: verse.reference,
+              verses: [verse],
+            }),
+          })
+          
+          if (retryResponse.ok) {
+            if (onVerseSaved) {
+              onVerseSaved()
+            }
+          }
+        } catch (retryError) {
+          console.error('Retry failed:', retryError)
+        }
+      }, 2000)
     }
-  }, [verse])
+  }, [verse, onVerseSaved])
 
   const handleHighlight = useCallback(async (text: string) => {
     if (!verse || !selectionRange) return
@@ -295,7 +318,9 @@ export default function VerseDisplay({
 
 useEffect(() => {
      if (verse) {
-       saveCurrentVerse()
+       saveCurrentVerse().catch(error => {
+         console.error('Error saving verse:', error)
+       })
      }
    }, [verse, saveCurrentVerse])
 
@@ -390,6 +415,52 @@ useEffect(() => {
       }
     }, [displayText, onTextAvailable])
 
+    // Keyboard shortcuts
+    useEffect(() => {
+      const handleKeyPress = (event: KeyboardEvent) => {
+        // Check if user is typing in an input field or textarea
+        const activeElement = document.activeElement
+        const isTyping = activeElement && (
+          activeElement.tagName === 'INPUT' || 
+          activeElement.tagName === 'TEXTAREA' ||
+          activeElement.getAttribute('contenteditable') === 'true'
+        )
+        
+        // Space key for voice toggle - only when not typing
+        if (event.code === 'Space' && !isTyping && speechSupported && displayText.trim()) {
+          event.preventDefault()
+          setIsReading(true)
+        }
+        
+        // F key for fullscreen toggle - only when not typing
+        if (event.key === 'f' && !isTyping) {
+          event.preventDefault()
+          setIsModal(prev => !prev)
+        }
+        
+        // Left arrow for previous verse - only when not typing
+        if (event.key === 'ArrowLeft' && !isTyping && canGoPrevious && onPreviousVerse) {
+          event.preventDefault()
+          setIsNavigating(true)
+          onPreviousVerse()
+          setTimeout(() => setIsNavigating(false), 500)
+        }
+        
+        // Right arrow for next verse - only when not typing
+        if (event.key === 'ArrowRight' && !isTyping && canGoNext && onNextVerse) {
+          event.preventDefault()
+          setIsNavigating(true)
+          onNextVerse()
+          setTimeout(() => setIsNavigating(false), 500)
+        }
+      }
+      
+      window.addEventListener('keydown', handleKeyPress)
+      return () => window.removeEventListener('keydown', handleKeyPress)
+    }, [speechSupported, displayText, canGoPrevious, canGoNext, onPreviousVerse, onNextVerse])
+
+
+
    // Apply blackout effect
    const shouldShowBlackout = isBlackout && verse !== null
 
@@ -400,7 +471,7 @@ useEffect(() => {
       return
     }
 
-    const selectedText = selection.toString().trim()
+    const selectedText = selection.toString()
     if (selectedText.length === 0) {
       setShowTooltip(false)
       return
@@ -411,21 +482,37 @@ useEffect(() => {
     
     setSelectedText(selectedText)
     
-    // Create a temporary range to count characters from the beginning
-    const tempRange = document.createRange()
-    tempRange.selectNodeContents(range.startContainer.parentElement!)
-    tempRange.setEnd(range.startContainer, range.startOffset)
-    const startCharCount = tempRange.toString().length
+    // Find the exact position in the displayText
+    // This is the most reliable method
+    const cleanSelectedText = selectedText.trim()
+    const startPos = displayText.indexOf(cleanSelectedText)
     
-    const endCharCount = startCharCount + selectedText.length
+    if (startPos !== -1) {
+      const endPos = startPos + cleanSelectedText.length
+      setSelectionRange({ start: startPos, end: endPos })
+    } else {
+      // Fallback: try to find by getting all text before selection
+      const textContainer = range.startContainer.parentElement!
+      const startRange = document.createRange()
+      startRange.selectNodeContents(textContainer)
+      startRange.setEnd(range.startContainer, range.startOffset)
+      const containerTextBefore = startRange.toString()
+      
+      // Account for opening quote
+      const adjustedStart = Math.max(0, containerTextBefore.length - 1)
+      const adjustedEnd = adjustedStart + cleanSelectedText.length
+      
+      setSelectionRange({ start: adjustedStart, end: adjustedEnd })
+    }
     
-    setSelectionRange({ start: startCharCount, end: endCharCount })
     setTooltipPosition({
       x: rect.left + rect.width / 2,
       y: rect.top,
     })
     setShowTooltip(true)
   }, [])
+
+
 
   const isLongText = displayText.length > 500 || displayText.split(/\s+/).filter(word => word.length > 0).length > 80
   const shouldMoveNavUp = displayText.length >= 330
@@ -485,33 +572,7 @@ useEffect(() => {
     setIsModal(!isModal)
   }
 
-  // Keyboard shortcuts
-  useEffect(() => {
-    const handleKeyPress = (event: KeyboardEvent) => {
-      // Check if user is typing in an input field or textarea
-      const activeElement = document.activeElement
-      const isTyping = activeElement && (
-        activeElement.tagName === 'INPUT' || 
-        activeElement.tagName === 'TEXTAREA' ||
-        activeElement.getAttribute('contenteditable') === 'true'
-      )
-      
-      // Space key for voice toggle - only when not typing
-      if (event.code === 'Space' && !isTyping && speechSupported && displayText.trim()) {
-        event.preventDefault()
-        toggleReading()
-      }
-      
-      // F key for fullscreen toggle - only when not typing
-      if (event.key === 'f' && !isTyping) {
-        event.preventDefault()
-        toggleModal()
-      }
-    }
-    
-    window.addEventListener('keydown', handleKeyPress)
-    return () => window.removeEventListener('keydown', handleKeyPress)
-  }, [speechSupported, displayText, toggleReading, toggleModal])
+
 
   if (isLoading) {
     return (
@@ -555,6 +616,8 @@ useEffect(() => {
       setTimeout(() => setIsNavigating(false), 500)
     }
   }
+
+
 
   return (
     <>
@@ -644,6 +707,7 @@ useEffect(() => {
                   : 'bg-gray-50/30 dark:bg-gray-700/20 text-gray-400 dark:text-gray-500 cursor-not-allowed'
               }`}
               aria-label="Previous verse"
+              title="Previous verse (←)"
             >
               <ChevronLeft className={`w-3 h-3 md:w-5 md:h-5 ${isNavigating ? 'animate-pulse' : ''}`} />
               <span className="hidden md:inline">Previous</span>
@@ -670,6 +734,7 @@ useEffect(() => {
                   : 'bg-gray-50/30 dark:bg-gray-700/20 text-gray-400 dark:text-gray-500 cursor-not-allowed'
               }`}
               aria-label="Next verse"
+              title="Next verse (→)"
             >
               <span className="hidden md:inline">Next</span>
               <ChevronRight className={`w-3 h-3 md:w-5 md:h-5 ${isNavigating ? 'animate-pulse' : ''}`} />
@@ -756,6 +821,7 @@ useEffect(() => {
                 : 'bg-gray-50/30 dark:bg-gray-700/20 text-gray-400 dark:text-gray-500 cursor-not-allowed'
             }`}
             aria-label="Previous verse"
+            title="Previous verse (←)"
           >
             <ChevronLeft className={`w-3 h-3 md:w-5 md:h-5 ${isNavigating ? 'animate-pulse' : ''}`} />
             <span className="hidden md:inline">Previous</span>
@@ -782,6 +848,7 @@ useEffect(() => {
                 : 'bg-gray-50/30 dark:bg-gray-700/20 text-gray-400 dark:text-gray-500 cursor-not-allowed'
             }`}
             aria-label="Next verse"
+            title="Next verse (→)"
           >
             <span className="hidden md:inline">Next</span>
             <ChevronRight className={`w-3 h-3 md:w-5 md:h-5 ${isNavigating ? 'animate-pulse' : ''}`} />

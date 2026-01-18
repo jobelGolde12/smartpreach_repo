@@ -11,6 +11,7 @@ import NotesModal from '@/components/NotesModal'
 import PresentationsModal from '@/components/PresentationsModal'
 import LiveSessionSync from '@/components/LiveSessionSync'
 import { BibleVerse } from '@/lib/bibleApi'
+import { LiveSession } from '@/lib/serverActions'
 import { useSession } from 'next-auth/react'
 import { Menu, X, BookOpen, User, Settings, Languages, Mic, MicOff, Clock } from 'lucide-react'
 
@@ -76,13 +77,7 @@ function DashboardContent() {
   const router = useRouter();
   const searchParams = useSearchParams()
   const { data: session, status } = useSession();
- 
-  useEffect(() => {
-    if (status === 'loading') return;
-    if (!session) {
-      router.push('/');
-    }
-  }, [status, session, router]);
+
   const [searchedVerses, setSearchedVerses] = useState<BibleVerse[]>([])
   const [selectedVerse, setSelectedVerse] = useState<BibleVerse | null>(null)
   const [isLoading, setIsLoading] = useState(false)
@@ -95,9 +90,9 @@ function DashboardContent() {
   const [languageDropdownOpen, setLanguageDropdownOpen] = useState(false)
   const [selectedLanguage, setSelectedLanguage] = useState('English')
   const [isListening, setIsListening] = useState(false)
-   const recognitionRef = useRef<SpeechRecognition | null>(null)
-    const isListeningRef = useRef<boolean>(false)
-    const shouldRestartRef = useRef<boolean>(false)
+  const recognitionRef = useRef<SpeechRecognition | null>(null)
+  const isListeningRef = useRef<boolean>(false)
+  const shouldRestartRef = useRef<boolean>(false)
   const [notes, setNotes] = useState<Note[]>([])
   const [notesModalOpen, setNotesModalOpen] = useState(false)
   const [presentationsModalOpen, setPresentationsModalOpen] = useState(false)
@@ -108,6 +103,28 @@ function DashboardContent() {
   const [relatedScriptures, setRelatedScriptures] = useState<any[]>([])
   const [sessionFontSize, setSessionFontSize] = useState(100)
   const [hasText, setHasText] = useState(false)
+  const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const recentSelectionsRef = useRef<Set<string>>(new Set())
+ 
+  const fetchRecentVerses = useCallback(async () => {
+    try {
+      const response = await fetch('/api/verses?recent=true&limit=100')
+      if (response.ok) {
+        const data = await response.json()
+        setRecentVerses(data.verses || [])
+      }
+    } catch (error) {
+      console.error('Failed to fetch recent verses:', error)
+    }
+  }, [])
+ 
+  useEffect(() => {
+    if (status === 'loading') return;
+    if (!session) {
+      router.push('/');
+    }
+  }, [status, session, router]);
 
   useEffect(() => {
     isListeningRef.current = isListening
@@ -128,12 +145,46 @@ function DashboardContent() {
   }, [])
 
   useEffect(() => {
+    // Load saved notes
     const savedNotes = localStorage.getItem('bibleNotes')
     if (savedNotes) {
       try {
         setNotes(JSON.parse(savedNotes))
       } catch (error) {
         console.error('Error loading notes:', error)
+      }
+    }
+
+    // Load saved verse from localStorage
+    const savedVerse = localStorage.getItem('currentVerse')
+    if (savedVerse) {
+      try {
+        const parsedVerse = JSON.parse(savedVerse)
+        setSelectedVerse(parsedVerse)
+        setVerseContext({
+          book: parsedVerse.book_name,
+          chapter: parsedVerse.chapter,
+          verse: parsedVerse.verse,
+        })
+      } catch (error) {
+        console.error('Error loading saved verse:', error)
+      }
+    }
+
+    // Load saved related scriptures from localStorage
+    const savedRelatedScriptures = localStorage.getItem('relatedScriptures')
+    if (savedRelatedScriptures) {
+      try {
+        const parsed = JSON.parse(savedRelatedScriptures)
+        // Only restore if it's recent (within 30 minutes) to avoid stale data
+        if (parsed.timestamp && Date.now() - parsed.timestamp < 30 * 60 * 1000) {
+          setRelatedScriptures(parsed.suggestions || [])
+        } else {
+          // Clean up old data
+          localStorage.removeItem('relatedScriptures')
+        }
+      } catch (error) {
+        console.error('Error loading saved related scriptures:', error)
       }
     }
   }, [])
@@ -166,7 +217,17 @@ function DashboardContent() {
   // Fetch recent verses on component mount
   useEffect(() => {
     fetchRecentVerses()
-  }, [])
+  }, [fetchRecentVerses])
+
+  // Save related scriptures to localStorage whenever they change
+  useEffect(() => {
+    if (relatedScriptures.length > 0) {
+      localStorage.setItem('relatedScriptures', JSON.stringify({
+        suggestions: relatedScriptures,
+        timestamp: Date.now()
+      }))
+    }
+  }, [relatedScriptures])
 
   const handleVerseSelect = useCallback(async (verse: BibleVerse) => {
     console.log('handleVerseSelect called with:', verse)
@@ -178,6 +239,9 @@ function DashboardContent() {
       verse: verse.verse,
     })
 
+    // Save current verse to localStorage (replaces any existing value)
+    localStorage.setItem('currentVerse', JSON.stringify(verse))
+
     try {
       await fetch('/api/verses', {
         method: 'POST',
@@ -187,6 +251,9 @@ function DashboardContent() {
           verses: [verse],
         }),
       })
+      
+      // Refresh recent verses after saving
+      await fetchRecentVerses()
     } catch (error) {
       console.error('Error saving verse:', error)
     }
@@ -215,11 +282,7 @@ function DashboardContent() {
     } else {
       console.log('Dashboard: No active session, skipping live session update')
     }
-  }, [activeSessionId])
-
-  // Track recently selected references to prevent redundant API calls
-  const recentSelectionsRef = useRef<Set<string>>(new Set())
-  const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  }, [activeSessionId, fetchRecentVerses])
 
   const handleRecentSelect = useCallback(async (reference: string) => {
     // Clear any existing timeout
@@ -261,18 +324,6 @@ function DashboardContent() {
     await handleVerseSelect(verse)
   }, [handleVerseSelect])
 
-  const fetchRecentVerses = useCallback(async () => {
-    try {
-      const response = await fetch('/api/verses?recent=true&limit=100')
-      if (response.ok) {
-        const data = await response.json()
-        setRecentVerses(data.verses || [])
-      }
-    } catch (error) {
-      console.error('Failed to fetch recent verses:', error)
-    }
-  }, [])
-
   const handleQuitRecent = useCallback(() => {
     // Restore the previous suggestions from localStorage if they exist
     const savedSuggestions = localStorage.getItem('relatedScriptures')
@@ -292,8 +343,6 @@ function DashboardContent() {
     }
     setShowRecentVerses(false)
   }, [])
-
-  const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null)
 
   const handleSearch = useCallback(async (query: string) => {
     console.log('handleSearch called with:', query)
@@ -388,7 +437,7 @@ function DashboardContent() {
     setPresentationsModalOpen(true)
   }
 
-  const handleSessionUpdate = (session: any) => {
+  const handleSessionUpdate = (session: LiveSession | null) => {
     setActiveSessionId(session?.id || null)
   }
 
@@ -555,8 +604,12 @@ function DashboardContent() {
               className="px-6 py-4 flex items-center gap-3 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
               onClick={() => {
                 setShowRecentVerses(!showRecentVerses)
-                setRightSidebarOpen(true) // Open the right sidebar when showing recent verses
+                setRightSidebarOpen(true) // Open right sidebar when showing recent verses
                 setMoreOptionsOpen(false)
+                // Refresh recent verses when opening recent verses
+                if (!showRecentVerses) {
+                  fetchRecentVerses()
+                }
               }}
             >
               <Clock className="w-5 h-5 text-gray-600 dark:text-gray-400" />
@@ -640,6 +693,7 @@ function DashboardContent() {
             isBlackout={isBlackout}
             fontSize={sessionFontSize}
             onTextAvailable={setHasText}
+            onVerseSaved={fetchRecentVerses}
           />
         </div>
 

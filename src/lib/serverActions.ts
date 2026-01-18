@@ -12,9 +12,13 @@ export interface Verse {
   reference: string
   displayed_at: number | null
   created_at: number
+  user_id?: string | null
 }
 
-export async function saveVerse(verse: Omit<Verse, 'id' | 'displayed_at' | 'created_at'>) {
+export async function saveVerse(
+  verse: Omit<Verse, 'id' | 'displayed_at' | 'created_at' | 'user_id'>,
+  userId?: string | null
+) {
   try {
     const turso = getTursoClient()
     if (!turso) {
@@ -22,11 +26,19 @@ export async function saveVerse(verse: Omit<Verse, 'id' | 'displayed_at' | 'crea
     }
 
     await turso.execute({
-      sql: `INSERT INTO verses (book, chapter, verse, text, translation, reference)
-            VALUES (?, ?, ?, ?, ?, ?)
-            ON CONFLICT(reference) DO UPDATE SET
+      sql: `INSERT INTO verses (book, chapter, verse, text, translation, reference, displayed_at, user_id)
+            VALUES (?, ?, ?, ?, ?, ?, strftime('%s', 'now'), ?)
+            ON CONFLICT(reference, user_id) DO UPDATE SET
               displayed_at = strftime('%s', 'now')`,
-      args: [verse.book, verse.chapter, verse.verse, verse.text, verse.translation, verse.reference],
+      args: [
+        verse.book,
+        verse.chapter,
+        verse.verse,
+        verse.text,
+        verse.translation,
+        verse.reference,
+        userId || null,
+      ],
     })
 
     return { success: true }
@@ -36,20 +48,34 @@ export async function saveVerse(verse: Omit<Verse, 'id' | 'displayed_at' | 'crea
   }
 }
 
-export async function getRecentVerses(limit: number = 10): Promise<Verse[]> {
+export async function getRecentVerses(
+  limit: number = 10,
+  userId?: string | null
+): Promise<Verse[]> {
   try {
     const turso = getTursoClient()
     if (!turso) {
       return []
     }
 
-    const result = await turso.execute({
-      sql: `SELECT * FROM verses
-            WHERE displayed_at IS NOT NULL
-            ORDER BY displayed_at DESC
-            LIMIT ?`,
-      args: [limit],
-    })
+    let sql: string
+    let args: (string | number | null)[]
+
+    if (userId) {
+      sql = `SELECT * FROM verses
+             WHERE displayed_at IS NOT NULL AND user_id = ?
+             ORDER BY displayed_at DESC
+             LIMIT ?`
+      args = [userId, limit]
+    } else {
+      sql = `SELECT * FROM verses
+             WHERE displayed_at IS NOT NULL AND user_id IS NULL
+             ORDER BY displayed_at DESC
+             LIMIT ?`
+      args = [limit]
+    }
+
+    const result = await turso.execute({ sql, args })
 
     return result.rows.map((row) => ({
       id: row.id as number,
@@ -61,6 +87,7 @@ export async function getRecentVerses(limit: number = 10): Promise<Verse[]> {
       reference: row.reference as string,
       displayed_at: row.displayed_at as number | null,
       created_at: row.created_at as number,
+      user_id: row.user_id as string | null,
     }))
   } catch (error) {
     console.error('Error fetching recent verses:', error)

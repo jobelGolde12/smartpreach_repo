@@ -1,7 +1,7 @@
 // ThreeDBible.ts
 import * as THREE from 'three';
 
-export class ThreeDBible {
+export class ModernBible {
     private container: HTMLElement;
     private isOpen: boolean = false;
     private isAnimating: boolean = false;
@@ -526,4 +526,4 @@ export class ThreeDBible {
 }
 
 // Export for module usage
-export default ThreeDBible;
+export default ModernBible;

@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef } from 'react';
-import { ThreeDBible as ModernBible } from '@/components/ModernBible';
+import ModernBible from '@/components/ModernBible';
 
 interface ModernBibleComponentProps {
   className?: string;

@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { fetchVerse, searchByKeyword, BibleVerse } from '@/lib/bibleApi'
-import { saveVerse, logSearch, getRecentVerses, deleteVerse, deleteAllRecentVerses } from '@/lib/serverActions'
+import { saveVerse, logSearch, getRecentVerses, deleteVerse, deleteAllRecentVerses, Verse } from '@/lib/serverActions'
 import { searchVersesLocally } from '@/lib/turso'
 import { getChapterVerses } from '@/lib/bibleJson'
+import { getServerSession } from 'next-auth/next'
+import { authOptions } from '@/lib/auth'
 
 async function searchAllSources(query: string): Promise<BibleVerse[]> {
   let results: BibleVerse[] = []
@@ -73,10 +75,12 @@ export async function GET(request: NextRequest) {
   const recentParam = searchParams.get('recent')
 
   if (recentParam === 'true') {
+    const session = await getServerSession(authOptions)
+    const userId = session?.user?.id
     const limitStr = searchParams.get('limit') || '20'
     const limit = Math.min(parseInt(limitStr, 10), 50)
-    const recent = await getRecentVerses(limit)
-    const bibleVerses: BibleVerse[] = recent.map((r: any) => ({
+    const recent = await getRecentVerses(limit, userId)
+    const bibleVerses: BibleVerse[] = recent.map((r: Verse) => ({
       book_name: r.book,
       book_id: '',
       chapter: r.chapter,
@@ -117,6 +121,8 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const session = await getServerSession(authOptions)
+    const userId = session?.user?.id
     const body = await request.json()
     const { reference, verses } = body
 
@@ -132,7 +138,7 @@ export async function POST(request: NextRequest) {
         text: verse.text,
         translation: 'kjv',
         reference: reference,
-      })
+      }, userId)
     }
 
     return NextResponse.json({ success: true })

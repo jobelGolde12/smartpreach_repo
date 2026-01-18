@@ -38,9 +38,12 @@ export async function initializeDatabase() {
         verse INTEGER NOT NULL,
         text TEXT NOT NULL,
         translation TEXT DEFAULT 'kjv',
-        reference TEXT NOT NULL UNIQUE,
+        reference TEXT NOT NULL,
         displayed_at INTEGER,
-        created_at INTEGER DEFAULT (strftime('%s', 'now'))
+        created_at INTEGER DEFAULT (strftime('%s', 'now')),
+        user_id TEXT,
+        UNIQUE(reference, user_id),
+        FOREIGN KEY (user_id) REFERENCES "User"(id) ON DELETE CASCADE
       )
     `)
 
