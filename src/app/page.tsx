@@ -1,6 +1,10 @@
 import Link from "next/link";
-import Modern3dBible from "@/components/Modern3dBible";
-import Galaxy from "@/components/Galaxy";
+
+import DotGrid from "@/components/welcome/DotGrid";
+import ModernBibleComponent from "@/components/ModernBibleComponent";
+import ModernBible from "@/components/ModernBible";
+import ScrollableHeader from "@/components/ScrollableHeader";
+
 import {
   BookOpen,
   Search,
@@ -28,99 +32,57 @@ export default async function WelcomePage() {
   if (session) {
     redirect('/dashboard');
   }
-  return (
+return (
     <div className="min-h-screen bg-slate-50 text-slate-900 selection:bg-indigo-100 selection:text-indigo-900">
-      {/* ================= HEADER ================= */}
-      <header className="sticky top-0 z-50 bg-white/80 backdrop-blur-xl border-b border-slate-200/60">
-        <div className="container mx-auto px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="bg-indigo-600 text-white p-1.5 rounded-lg">
-              <BookOpen size={20} />
-            </div>
-            <h1 className="text-xl font-bold tracking-tight text-slate-900">
-              Smart Preach
-            </h1>
-          </div>
-          <nav className="hidden md:flex gap-8 text-sm font-medium text-slate-600">
-            <Link href="#" className="hover:text-indigo-600 transition-colors">Home</Link>
-            <Link href="#" className="hover:text-indigo-600 transition-colors">Scripture</Link>
-            <Link href="#" className="hover:text-indigo-600 transition-colors">Teachings</Link>
-            <Link href="#" className="hover:text-indigo-600 transition-colors">Community</Link>
-            <Link href="/about" className="hover:text-indigo-600 transition-colors">About</Link>
-          </nav>
-          <div className="flex items-center gap-3">
-            <Link
-              href="/login"
-              className="text-slate-700 hover:text-indigo-600 px-4 py-2 text-sm font-medium transition-colors"
-            >
-              Login
-            </Link>
-            <Link
-              href="/register"
-              className="bg-slate-900 hover:bg-slate-800 text-white px-5 py-2.5 rounded-xl text-sm font-medium shadow-lg shadow-slate-900/10 transition-all hover:scale-105 active:scale-95"
-            >
-              Register
-            </Link>
-          </div>
-        </div>
-      </header>
-
       {/* ================= HERO ================= */}
-      <section className="relative overflow-hidden bg-black">
-        {/* Galaxy Background */}
-        <div className="absolute inset-0 galaxy-container" style={{ zIndex: 1 }}>
-          <Galaxy 
-            mouseRepulsion={true}
-            mouseInteraction={true}
-            density={0.8}
-            glowIntensity={1.2}
-            saturation={0.0}
-            hueShift={0}
-            twinkleIntensity={0.6}
-            rotationSpeed={0.05}
-            starSpeed={0.3}
-            speed={0.8}
-            transparent={true}
-            repulsionStrength={6.0}
+      <section id="hero-section" className="relative overflow-hidden bg-slate-900 text-white min-h-screen">
+        {/* DotGrid Background */}
+        <div className="absolute inset-0 z-0">
+          <DotGrid
+            dotSize={4}
+            gap={20}
+            baseColor="#4c1d95"
+            activeColor="#818cf8"
+            proximity={120}
+            speedTrigger={100}
+            shockRadius={250}
+            shockStrength={5}
+            maxSpeed={5000}
+            resistance={750}
+            returnDuration={1.5}
+            className="p-0"
           />
         </div>
         
-        {/* Subtle overlay for text readability */}
-        <div className="absolute inset-0" style={{ zIndex: 2, background: 'linear-gradient(to bottom, rgba(15, 23, 42, 0.1), transparent, rgba(15, 23, 42, 0.2))' }}></div>
+        {/* Gradient Blooms */}
+        <div className="absolute top-0 right-0 -z-10 w-[800px] h-[800px] bg-indigo-600/30 rounded-full blur-3xl opacity-60 mix-blend-multiply filter"></div>
 
-        <div className="container mx-auto px-6 py-24 lg:py-32 grid grid-cols-1 lg:grid-cols-2 gap-16 items-center relative" style={{ zIndex: 10 }}>
-          {/* Text */}
-          <div>
-            
+        {/* Overlay Header */}
+        <ScrollableHeader session={session} />
+
+        {/* Hero Content - Centered */}
+        <div className="absolute inset-0 z-20 flex items-center justify-center px-6 pt-20">
+          <div className="flex flex-col items-center justify-center text-center max-w-4xl w-full">
             <h2 className="text-5xl lg:text-6xl font-bold tracking-tight leading-[1.1] mb-8 text-white">
               Bringing the <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-violet-400">Word</span> to Life
             </h2>
-            <p className="text-lg text-slate-200 max-w-xl mb-10 leading-relaxed">
+            <p className="text-lg text-slate-300 max-w-2xl mb-10 leading-relaxed">
               A modern preaching companion that brings Scripture, clarity, and
               divine focus into every service — simple, powerful, and faithful.
             </p>
-            <div className="flex flex-wrap gap-4">
+            <div className="flex flex-wrap gap-4 justify-center">
               <Link
                 href="/login"
-                className="bg-indigo-600 hover:bg-indigo-700 text-white px-8 py-3.5 rounded-xl font-semibold shadow-lg shadow-indigo-500/25 transition-all hover:-translate-y-1 active:scale-95 flex items-center gap-2 group"
+                className="bg-indigo-600 hover:bg-indigo-700 text-white px-8 py-3.5 rounded-xl font-semibold shadow-lg shadow-indigo-600/25 transition-all hover:-translate-y-1 active:scale-95 flex items-center gap-2 group"
               >
                 Get Started <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" />
               </Link>
               <Link
                 href="#features"
-                className="bg-white/10 backdrop-blur-sm border border-white/20 hover:bg-white/20 text-white px-8 py-3.5 rounded-xl font-medium transition-all hover:-translate-y-1 active:scale-95"
+                className="bg-slate-800 border border-slate-600 hover:border-indigo-500 hover:bg-slate-700 text-white px-8 py-3.5 rounded-xl font-medium transition-all hover:-translate-y-1 active:scale-95"
               >
                 Learn More
               </Link>
-            </div>
-          </div>
-
-          {/* 3D Bible Container - Rendered Once */}
-          <div className="relative flex justify-center lg:justify-end">
-            <div className="w-80 h-80 lg:w-96 lg:h-96 rounded-[2.5rem] shadow-[0_20px_50px_-12px_rgba(0,0,0,0.3)] flex items-center justify-center transform hover:scale-[1.02] transition-transform duration-500 bg-white/10 backdrop-blur-sm border border-white/20">
-              <div className="absolute inset-0 from-transparent via-transparent rounded-[2.5rem] pointer-events-none"></div>
-              {/* Bible Component */}
-              <Modern3dBible />
             </div>
           </div>
         </div>
