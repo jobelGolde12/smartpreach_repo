@@ -107,6 +107,7 @@ function DashboardContent() {
   const [showRecentVerses, setShowRecentVerses] = useState(false)
   const [relatedScriptures, setRelatedScriptures] = useState<any[]>([])
   const [sessionFontSize, setSessionFontSize] = useState(100)
+  const [hasText, setHasText] = useState(false)
 
   useEffect(() => {
     isListeningRef.current = isListening
@@ -562,9 +563,11 @@ function DashboardContent() {
               <span className="text-base text-gray-700 dark:text-gray-300">Recent Verses</span>
             </div>
             <div
-              className="px-6 py-4 flex items-center gap-3 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-              onMouseEnter={() => setLanguageDropdownOpen(true)}
-              onClick={() => setLanguageDropdownOpen(!languageDropdownOpen)}
+              className={`px-6 py-4 flex items-center gap-3 transition-colors ${
+                hasText ? 'cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700' : 'cursor-not-allowed opacity-50'
+              }`}
+              onMouseEnter={() => hasText && setLanguageDropdownOpen(true)}
+              onClick={() => hasText && setLanguageDropdownOpen(!languageDropdownOpen)}
             >
               <Languages className="w-5 h-5 text-gray-600 dark:text-gray-400" />
               <span className="text-base text-gray-700 dark:text-gray-300">Convert to</span>
@@ -636,6 +639,7 @@ function DashboardContent() {
             setDefaultVerse={handleSetDefaultVerse}
             isBlackout={isBlackout}
             fontSize={sessionFontSize}
+            onTextAvailable={setHasText}
           />
         </div>
 

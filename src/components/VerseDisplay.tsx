@@ -2,7 +2,7 @@
 
 import { BibleVerse } from '@/lib/bibleApi'
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { Book, Maximize2, Minimize2, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Book, Maximize2, Minimize2, ChevronLeft, ChevronRight, Volume2, VolumeX } from 'lucide-react'
 import HighlightTooltip from './HighlightTooltip'
 
 interface VerseDisplayProps {
@@ -17,6 +17,7 @@ interface VerseDisplayProps {
   setDefaultVerse?: (verse: BibleVerse) => void
   isBlackout?: boolean
   fontSize?: number
+  onTextAvailable?: (hasText: boolean) => void
 }
 
 export default function VerseDisplay({
@@ -31,12 +32,15 @@ export default function VerseDisplay({
   setDefaultVerse,
   isBlackout = false,
   fontSize = 100,
+  onTextAvailable,
 }: VerseDisplayProps) {
   const [isModal, setIsModal] = useState(false)
   const [isNavigating, setIsNavigating] = useState(false)
   const [translatedText, setTranslatedText] = useState<string>('')
   const [isTranslating, setIsTranslating] = useState(false)
   const [textVisible, setTextVisible] = useState(true)
+  const [isReading, setIsReading] = useState(false)
+  const [speechSupported, setSpeechSupported] = useState(false)
 
     
     // Highlighting states
@@ -202,6 +206,15 @@ export default function VerseDisplay({
   const savedVersesRef = useRef<Set<string>>(new Set())
   // Track if default verse has been set to prevent repeated setting
   const defaultVerseSetRef = useRef<boolean>(false)
+  
+  // Check for speech synthesis support
+  useEffect(() => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      setSpeechSupported(true)
+    }
+  }, [])
+
+
 
   const saveCurrentVerse = useCallback(async () => {
     if (!verse) return
@@ -287,6 +300,95 @@ useEffect(() => {
    }, [verse, saveCurrentVerse])
 
    const displayText = translatedText || verse?.text || ''
+
+    // Speech synthesis functions
+    const readVerseAloud = useCallback(() => {
+      if (!speechSupported || !displayText || isReading) return
+      
+      // Cancel any ongoing speech
+      window.speechSynthesis.cancel()
+      
+      const utterance = new SpeechSynthesisUtterance(displayText)
+      
+      // Configure voice settings for a deep, calm male voice (Jesus-like)
+      utterance.rate = 0.85 // Slightly slower for reverent tone
+      utterance.pitch = 0.9 // Slightly lower pitch
+      utterance.volume = 1.0 // Full volume
+      
+      // Try to find the "Man" voice specifically and exclude "Women" voices
+      const voices = window.speechSynthesis.getVoices()
+      const manVoice = voices.find(voice => 
+        voice.name.toLowerCase().includes('man')
+      )
+      
+      // Use the "Man" voice if available, or fallback to any male voice (excluding women voices)
+      if (manVoice) {
+        utterance.voice = manVoice
+      } else {
+        const maleVoices = voices.filter(voice => 
+          !voice.name.toLowerCase().includes('women') &&
+          !voice.name.toLowerCase().includes('woman') &&
+          !voice.name.toLowerCase().includes('female') &&
+          !voice.name.toLowerCase().includes('samantha') &&
+          !voice.name.toLowerCase().includes('karen') &&
+          !voice.name.toLowerCase().includes('siri') &&
+          (voice.name.toLowerCase().includes('male') || 
+           voice.name.toLowerCase().includes('david') ||
+           voice.name.toLowerCase().includes('alex') ||
+           voice.name.toLowerCase().includes('daniel') ||
+           voice.name.toLowerCase().includes('man'))
+        )
+        
+        if (maleVoices.length > 0) {
+          utterance.voice = maleVoices[0]
+        }
+      }
+      
+      utterance.onstart = () => setIsReading(true)
+      utterance.onend = () => setIsReading(false)
+      utterance.onerror = () => setIsReading(false)
+      
+      window.speechSynthesis.speak(utterance)
+    }, [speechSupported, displayText, isReading])
+    
+    const stopReading = useCallback(() => {
+      if (speechSupported) {
+        window.speechSynthesis.cancel()
+        setIsReading(false)
+      }
+    }, [speechSupported])
+    
+    const toggleReading = useCallback(() => {
+      if (isReading) {
+        stopReading()
+      } else {
+        readVerseAloud()
+      }
+    }, [isReading, stopReading, readVerseAloud])
+    
+    // Load voices when they become available
+    useEffect(() => {
+      if (speechSupported) {
+        const loadVoices = () => {
+          window.speechSynthesis.getVoices()
+        }
+        
+        loadVoices()
+        
+        if (window.speechSynthesis.onvoiceschanged !== undefined) {
+          window.speechSynthesis.onvoiceschanged = loadVoices
+        }
+      }
+    }, [speechSupported])
+    
+
+    
+    // Notify parent component about text availability
+    useEffect(() => {
+      if (onTextAvailable) {
+        onTextAvailable(!!displayText.trim())
+      }
+    }, [displayText, onTextAvailable])
 
    // Apply blackout effect
    const shouldShowBlackout = isBlackout && verse !== null
@@ -383,6 +485,34 @@ useEffect(() => {
     setIsModal(!isModal)
   }
 
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handleKeyPress = (event: KeyboardEvent) => {
+      // Check if user is typing in an input field or textarea
+      const activeElement = document.activeElement
+      const isTyping = activeElement && (
+        activeElement.tagName === 'INPUT' || 
+        activeElement.tagName === 'TEXTAREA' ||
+        activeElement.getAttribute('contenteditable') === 'true'
+      )
+      
+      // Space key for voice toggle - only when not typing
+      if (event.code === 'Space' && !isTyping && speechSupported && displayText.trim()) {
+        event.preventDefault()
+        toggleReading()
+      }
+      
+      // F key for fullscreen toggle - only when not typing
+      if (event.key === 'f' && !isTyping) {
+        event.preventDefault()
+        toggleModal()
+      }
+    }
+    
+    window.addEventListener('keydown', handleKeyPress)
+    return () => window.removeEventListener('keydown', handleKeyPress)
+  }, [speechSupported, displayText, toggleReading, toggleModal])
+
   if (isLoading) {
     return (
       <div className="flex-1 flex items-center justify-center bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 p-8 md:p-16">
@@ -442,12 +572,34 @@ useEffect(() => {
       {isModal && (
         <div className="fixed inset-0 z-[100] bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 flex flex-col">
           <div className="flex-1 min-h-0 p-8 md:p-16 lg:p-24 flex flex-col items-center justify-center text-center max-w-7xl mx-auto">
+            {speechSupported && (
+              <button
+                onClick={toggleReading}
+                disabled={!displayText.trim()}
+                className={`absolute top-4 left-4 p-3 rounded-lg transition-colors z-50 ${
+                  displayText.trim() && !isTranslating
+                    ? isReading
+                      ? 'text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300'
+                      : 'text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300'
+                      : 'text-gray-400 dark:text-gray-500 cursor-not-allowed'
+                }`}
+                aria-label={isReading ? "Stop reading" : "Read verse aloud"}
+                title={isReading ? "Stop reading (Space)" : "Read verse aloud (Space)"}
+              >
+                {isReading ? (
+                  <VolumeX className="w-6 h-6" />
+                ) : (
+                  <Volume2 className="w-6 h-6" />
+                )}
+              </button>
+            )}
             <button
               onClick={toggleModal}
-              className="absolute top-4 right-4 p-3 rounded-lg bg-white/50 dark:bg-gray-800/50 hover:bg-white dark:hover:bg-gray-800 transition-colors z-50"
+              className="absolute top-4 right-4 p-3 rounded-lg text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 transition-colors z-50"
               aria-label="Exit fullscreen"
+              title="Exit fullscreen (F)"
             >
-              <Minimize2 className="w-6 h-6 text-gray-700 dark:text-gray-300" />
+              <Minimize2 className="w-6 h-6" />
             </button>
 
             <div className="mb-8 shrink-0">
@@ -531,12 +683,34 @@ useEffect(() => {
           !isModal ? 'flex-1' : 'hidden'
         } bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 p-8 md:p-16 lg:p-24 flex flex-col relative z-0`}
       >
+        {speechSupported && (
+          <button
+            onClick={toggleReading}
+            disabled={!displayText.trim()}
+            className={`absolute top-4 left-4 p-3 rounded-lg transition-colors z-50 ${
+              displayText.trim() && !isTranslating
+                ? isReading
+                  ? 'text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300'
+                  : 'text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300'
+                : 'text-gray-400 dark:text-gray-500 cursor-not-allowed'
+            }`}
+            aria-label={isReading ? "Stop reading" : "Read verse aloud"}
+            title={isReading ? "Stop reading (Space)" : "Read verse aloud (Space)"}
+          >
+            {isReading ? (
+              <VolumeX className="w-6 h-6" />
+            ) : (
+              <Volume2 className="w-6 h-6" />
+            )}
+          </button>
+        )}
         <button
           onClick={toggleModal}
-          className="absolute top-4 right-4 p-3 rounded-lg bg-white/50 dark:bg-gray-800/50 hover:bg-white dark:hover:bg-gray-800 transition-colors z-50"
+          className="absolute top-4 right-4 p-3 rounded-lg text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 transition-colors z-50"
           aria-label="Enter fullscreen"
+          title="Enter fullscreen (F)"
         >
-          <Maximize2 className="w-6 h-6 text-gray-700 dark:text-gray-300" />
+          <Maximize2 className="w-6 h-6" />
         </button>
 
         <div className="flex-1 min-h-0 flex flex-col items-center justify-center text-center max-w-6xl mx-auto">
@@ -572,7 +746,7 @@ useEffect(() => {
           </div>
         </div>
 
-        <div className={`shrink-0 flex items-center justify-between ${shouldMoveNavUp ? 'mt-4 md:mt-6' : 'mt-12'}`}>
+         <div className={`shrink-0 flex items-center justify-between ${shouldMoveNavUp ? 'mt-4 md:mt-6' : 'mt-12'}`}>
           <button
             onClick={handlePreviousVerse}
             disabled={!canGoPrevious || isNavigating}

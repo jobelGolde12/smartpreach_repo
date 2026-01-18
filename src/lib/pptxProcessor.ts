@@ -164,35 +164,46 @@ export class EnhancedPPTXProcessor {
     const slideElements = container.querySelectorAll('[class*="slide"], .pptx-slide, [data-slide]')
 
     slideElements.forEach((slideEl, index) => {
-      const titleEl = slideEl.querySelector('h1, h2, h3, [class*="title"]')
-      const contentEl = slideEl.querySelector('[class*="content"], .slide-content, .pptx-content')
-      
+      // Get the raw HTML of the slide to preserve all styling
+      const slideHTML = slideEl.innerHTML;
+
       // Extract background styles
       const computedStyle = window.getComputedStyle(slideEl)
       const background = computedStyle.background || computedStyle.backgroundColor
       const backgroundImage = computedStyle.backgroundImage
 
+      // Extract title and content while preserving as much original structure as possible
+      const titleEl = slideEl.querySelector('h1, h2, h3, [class*="title"]')
+      const contentEl = slideEl.querySelector('[class*="content"], .slide-content, .pptx-content')
+
       // Extract text content while preserving structure
       const title = titleEl ? titleEl.textContent?.trim() || `Slide ${index + 1}` : `Slide ${index + 1}`
-      
-      let content = ''
+
+      let content = '';
       if (contentEl) {
-        // Preserve line breaks and structure
-        content = this.extractTextWithFormatting(contentEl)
+        // Preserve the original HTML structure for content
+        content = contentEl.innerHTML || contentEl.textContent || '';
       } else {
-        // Fallback: extract all text from slide
+        // Fallback: extract all text from slide while preserving some structure
         content = this.extractTextWithFormatting(slideEl)
       }
 
-      // Extract design information
+      // Extract comprehensive design information
       const designInfo = this.extractSlideDesign(slideEl)
+
+      // Extract all inline styles and class names to preserve original appearance
+      const originalClasses = slideEl.getAttribute('class') || '';
+      const originalStyles = slideEl.getAttribute('style') || '';
 
       slides.push({
         title,
         content: content || 'No content found on this slide.',
         scripture: this.extractScripture(content),
         notes: '', // Can be enhanced to extract speaker notes
-        ...designInfo
+        ...designInfo,
+        originalClasses,
+        originalStyles,
+        rawSlideHTML: slideHTML
       })
     })
 
@@ -248,7 +259,10 @@ export class EnhancedPPTXProcessor {
 
   private extractSlideDesign(slideEl: Element): any {
     const computedStyle = window.getComputedStyle(slideEl)
-    
+
+    // Get the slide dimensions and positioning
+    const rect = slideEl.getBoundingClientRect();
+
     return {
       background: {
         color: computedStyle.backgroundColor,
@@ -261,6 +275,18 @@ export class EnhancedPPTXProcessor {
         fontFamily: computedStyle.fontFamily,
         fontSize: computedStyle.fontSize,
         fontWeight: computedStyle.fontWeight
+      },
+      layout: {
+        width: slideEl.getAttribute('width') || rect.width + 'px',
+        height: slideEl.getAttribute('height') || rect.height + 'px',
+        position: computedStyle.position,
+        top: computedStyle.top,
+        left: computedStyle.left,
+        zIndex: computedStyle.zIndex
+      },
+      dimensions: {
+        width: rect.width,
+        height: rect.height
       }
     }
   }

@@ -21,6 +21,7 @@ export default function PresentationsModal({ isOpen, onClose }: PresentationsMod
   const [selectedPresentation, setSelectedPresentation] = useState<Presentation | null>(null)
    const [currentSlide, setCurrentSlide] = useState(0)
    const [isPresentationMode, setIsPresentationMode] = useState(false)
+   const [isImporting, setIsImporting] = useState(false)
    const inputRef = useRef<HTMLInputElement>(null)
 
   const loadPresentations = () => {
@@ -83,11 +84,21 @@ export default function PresentationsModal({ isOpen, onClose }: PresentationsMod
         }
       }
      }
-   }, [isOpen])  
+   }, [isOpen])
+
+  useEffect(() => {
+    // Cleanup when modal closes
+    if (!isOpen) {
+      setView('list')
+      setSelectedPresentation(null)
+      setCurrentSlide(0)
+      setIsPresentationMode(false)
+    }
+  }, [isOpen])  
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (!isPresentationMode) return
+      if (!isPresentationMode || !isOpen) return
 
       if (e.key === 'ArrowRight' || e.key === ' ') {
         e.preventDefault()
@@ -101,13 +112,24 @@ export default function PresentationsModal({ isOpen, onClose }: PresentationsMod
       }
     }
 
-    window.addEventListener('keydown', handleKeyDown)
+    if (isOpen) {
+      window.addEventListener('keydown', handleKeyDown)
+    }
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isPresentationMode, currentSlide])
+  }, [isPresentationMode, currentSlide, isOpen])
 
   const handleViewPresentation = (presentation: Presentation) => {
-    // Navigate to the new presentation page
-    router.push(`/presentation/${presentation.id}`)
+    // Close modal first, then navigate to presentation page
+    onClose()
+    setTimeout(() => {
+      try {
+        router.push(`/presentation/${presentation.id}`)
+      } catch (error) {
+        console.error('Navigation error:', error)
+        // Fallback: reload the page with the presentation ID
+        window.location.href = `/presentation/${presentation.id}`
+      }
+    }, 100)
   }
 
   const handleDownloadPPT = () => {
@@ -156,6 +178,13 @@ export default function PresentationsModal({ isOpen, onClose }: PresentationsMod
         return
       }
 
+      // Prevent multiple simultaneous imports
+      if (isImporting) {
+        return
+      }
+
+      setIsImporting(true)
+
       try {
         // Try enhanced PPTX processing first
         const processor = EnhancedPPTXProcessor.getInstance()
@@ -173,14 +202,23 @@ export default function PresentationsModal({ isOpen, onClose }: PresentationsMod
             localStorage.setItem(`design-${result.presentation.id}`, JSON.stringify(result.designData))
           }
 
-          const updated = [...presentations, result.presentation]
-          savePresentations(updated)
-          
-          // Close modal and redirect to presentation page
-          onClose()
-          router.push(`/presentation/${result.presentation.id}`)
-          e.target.value = ''
-          return
+           const updated = [...presentations, result.presentation]
+           savePresentations(updated)
+           
+           // Close modal first, then redirect to presentation page
+           onClose()
+           setTimeout(() => {
+             try {
+               router.push(`/presentation/${result.presentation.id}`)
+             } catch (error) {
+               console.error('Navigation error:', error)
+               // Fallback: reload the page with the presentation ID
+               window.location.href = `/presentation/${result.presentation.id}`
+             }
+           }, 100)
+           e.target.value = ''
+           setIsImporting(false)
+           return
         } catch (enhancedError) {
           console.warn('Enhanced PPTX processing failed, falling back to basic parsing:', enhancedError)
         }
@@ -228,18 +266,29 @@ export default function PresentationsModal({ isOpen, onClose }: PresentationsMod
           slides,
           createdAt: new Date().toISOString()
         }
-        const updated = [...presentations, newPresentation]
-        savePresentations(updated)
-        
-        // Close modal and redirect to presentation page
-        onClose()
-        router.push(`/presentation/${newPresentation.id}`)
-        e.target.value = ''
-      } catch (error) {
-        console.error('Error importing PPTX:', error)
-        alert('Error importing presentation. Please try again.')
-      }
-    }
+         const updated = [...presentations, newPresentation]
+         savePresentations(updated)
+         
+         // Close modal first, then redirect to presentation page
+         onClose()
+         setTimeout(() => {
+           try {
+             router.push(`/presentation/${newPresentation.id}`)
+           } catch (error) {
+             console.error('Navigation error:', error)
+             // Fallback: reload the page with the presentation ID
+             window.location.href = `/presentation/${newPresentation.id}`
+           }
+         }, 100)
+         e.target.value = ''
+         setIsImporting(false)
+       } catch (error) {
+         console.error('Error importing PPTX:', error)
+         alert('Error importing presentation. Please try again.')
+       } finally {
+         setIsImporting(false)
+       }
+     }
 
    if (!isOpen) return null
 
@@ -344,10 +393,15 @@ export default function PresentationsModal({ isOpen, onClose }: PresentationsMod
                   {/* Button with huge padding, border radius, and no background */}
                    <button
                      onClick={() => inputRef.current?.click()}
-                     className="flex items-center gap-3 px-10 py-5 border-2 border-gray-300 dark:border-gray-600 rounded-[2rem] hover:border-blue-400 dark:hover:border-blue-500 transition-all duration-300 hover:scale-[1.02] font-semibold text-gray-700 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 shadow-lg hover:shadow-xl"
+                     disabled={isImporting}
+                     className={`flex items-center gap-3 px-10 py-5 border-2 rounded-[2rem] transition-all duration-300 font-semibold shadow-lg ${
+                       isImporting 
+                         ? 'border-gray-300 dark:border-gray-600 text-gray-400 dark:text-gray-500 cursor-not-allowed opacity-60'
+                         : 'border-gray-300 dark:border-gray-600 hover:border-blue-400 dark:hover:border-blue-500 text-gray-700 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 hover:scale-[1.02] hover:shadow-xl'
+                     }`}
                    >
-                     <FileUp className="w-6 h-6" />
-                     Import Presentation
+                     <FileUp className={`w-6 h-6 ${isImporting ? 'animate-pulse' : ''}`} />
+                     {isImporting ? 'Importing...' : 'Import Presentation'}
                    </button>
 
                   {/* Button with ultra light blue background */}

@@ -24,6 +24,8 @@ Dark Mode Support: Friendly for different lighting conditions
 
 Voice Recognition: Allows pastors to search for verses using voice commands
 
+🆕 Read Aloud Feature: Text-to-speech functionality that reads verses aloud with a calm, male voice optimized for reverent tone
+
 Notes Management: Create and manage notes with associated Bible verses
 
 Presentations: Create and manage presentations with multiple verses
@@ -66,7 +68,7 @@ Server Actions – Database operations
 
 lucide-react – Icons
 
-Web Speech API – Voice recognition
+Web Speech API – Voice recognition and text-to-speech
 
 Getting Started
 Prerequisites
@@ -196,6 +198,16 @@ Click the microphone icon
 Speak a verse reference or keyword
 
 The verse is searched and displayed automatically
+
+🆕 Read Aloud Feature
+
+Click the speaker icon or press the Space key to read the current verse aloud
+
+Uses a calm, deep male voice optimized for reverent scripture reading
+
+Click the stop icon or press Space again to stop reading
+
+Compatible with all modern browsers that support Web Speech API
 
 Notes Management
 

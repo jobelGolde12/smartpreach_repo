@@ -92,14 +92,28 @@ export default function PresentationPage() {
          ${layout?.padding ? `padding: ${layout.padding};` : ''}
          ${layout?.margin ? `margin: ${layout.margin};` : ''}
        }
-       
+
+       .original-pptx-slide {
+         position: relative;
+         width: 100%;
+         height: 100%;
+         overflow: hidden;
+       }
+
+       .original-pptx-slide h1,
+       .original-pptx-slide h2,
+       .original-pptx-slide h3 {
+         ${fonts?.[0] ? `font-family: ${fonts[0]};` : ''}
+         ${colors?.[0] ? `color: ${colors[0]};` : ''}
+       }
+
        .preserved-pptx-slide h1,
        .preserved-pptx-slide h2,
        .preserved-pptx-slide h3 {
          ${fonts?.[0] ? `font-family: ${fonts[0]};` : ''}
          ${colors?.[0] ? `color: ${colors[0]};` : ''}
        }
-       
+
        .preserved-pptx-slide p,
        .preserved-pptx-slide div,
        .preserved-pptx-slide span {
@@ -122,6 +136,35 @@ export default function PresentationPage() {
   }
 
   const getSlideStyle = (slide: PresentationSlide, index: number) => {
+    // If we have original styles from the PPTX, use them
+    if (slide.originalStyles) {
+      // Parse the original inline styles into a style object
+      const styleObj: React.CSSProperties = {};
+      slide.originalStyles.split(';').forEach(style => {
+        const [prop, value] = style.split(':');
+        if (prop && value) {
+          const camelCaseProp = prop.trim().replace(/-([a-z])/g, (g) => g[1].toUpperCase());
+          (styleObj as any)[camelCaseProp] = value.trim();
+        }
+      });
+      return styleObj;
+    }
+
+    // If we have layout information from the PPTX, use it
+    if (slide.layout) {
+      return {
+        ...slide.layout,
+        background: slide.background?.color || 'transparent',
+        backgroundImage: slide.background?.image ? `url(${slide.background.image})` : 'none',
+        backgroundSize: slide.background?.size || 'cover',
+        backgroundPosition: slide.background?.position || 'center',
+        color: slide.text?.color || '#ffffff',
+        fontFamily: slide.text?.fontFamily || 'inherit',
+        fontSize: slide.text?.fontSize || 'inherit',
+        fontWeight: slide.text?.fontWeight || 'inherit'
+      };
+    }
+
     // If we have preserved design data, use it
     if (designData && slide.background) {
       return {
@@ -143,11 +186,16 @@ export default function PresentationPage() {
       'from-slate-900 via-orange-900 to-red-900',
       'from-slate-900 via-purple-900 to-pink-900'
     ]
-    
+
     return {}
   }
 
   const getSlideClass = (index: number) => {
+    // If we have original classes from the PPTX, use them
+    if (presentation?.slides[index]?.originalClasses) {
+      return `original-pptx-slide ${presentation.slides[index].originalClasses}`;
+    }
+
     if (designData) {
       return 'preserved-pptx-slide'
     }
@@ -158,7 +206,7 @@ export default function PresentationPage() {
       'from-slate-900 via-orange-900 to-red-900',
       'from-slate-900 via-purple-900 to-pink-900'
     ]
-    
+
     return `bg-gradient-to-br ${colors[index % 4]}`
   }
 
@@ -336,7 +384,20 @@ export default function PresentationPage() {
 
             <div className="w-full max-w-6xl h-full max-h-[80vh] flex flex-col">
               <div className={`flex-1 rounded-3xl shadow-2xl relative overflow-hidden animate-in slide-in-from-bottom-4 duration-700 ${getSlideClass(currentSlide)}`}
-                   style={getSlideStyle(presentation.slides[currentSlide], currentSlide)}>
+                   style={{
+                     ...getSlideStyle(presentation.slides[currentSlide], currentSlide),
+                     ...(presentation.slides[currentSlide].dimensions && !presentation.slides[currentSlide].rawSlideHTML && {
+                       width: presentation.slides[currentSlide].dimensions.width + 'px',
+                       height: presentation.slides[currentSlide].dimensions.height + 'px',
+                     }),
+                     // Override with auto dimensions when showing raw HTML to allow proper scaling
+                     ...(presentation.slides[currentSlide].rawSlideHTML && {
+                       width: 'auto',
+                       height: 'auto',
+                       maxWidth: '100%',
+                       maxHeight: '100%'
+                     })
+                   }}>
                 {/* Modern Background Elements */}
                 <div className="absolute inset-0 opacity-20">
                   <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(circle_at_30%_20%,rgba(255,255,255,0.1),transparent_50%)]"></div>
@@ -368,91 +429,110 @@ export default function PresentationPage() {
                   }`}></div>
                 </div>
 
-                <div className="relative z-10 h-full flex flex-col p-12">
-                  {/* Header Section */}
-                  <div className="flex-shrink-0 mb-8">
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="text-xs font-semibold tracking-wider text-white/60 uppercase">
-                        Slide {currentSlide + 1} of {presentation.slides.length}
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <div className={`w-2 h-2 rounded-full ${
-                          currentSlide % 4 === 0 ? 'bg-blue-400' :
-                          currentSlide % 4 === 1 ? 'bg-emerald-400' :
-                          currentSlide % 4 === 2 ? 'bg-orange-400' :
-                          'bg-purple-400'
-                        } animate-pulse`}></div>
-                        <span className="text-xs text-white/60">Live</span>
-                      </div>
-                    </div>
-
-                    {/* Scripture Display */}
-                    {presentation.slides[currentSlide].scripture && (
-                      <div className="mb-6">
-                        <div className={`inline-flex items-center gap-3 px-6 py-3 rounded-2xl backdrop-blur-md border scripture-text ${
-                          designData ? 'bg-white/10 border-white/20 text-white/80' :
-                          (currentSlide % 4 === 0 ? 'bg-blue-500/20 border-blue-400/30 text-blue-100' :
-                           currentSlide % 4 === 1 ? 'bg-emerald-500/20 border-emerald-400/30 text-emerald-100' :
-                           currentSlide % 4 === 2 ? 'bg-orange-500/20 border-orange-400/30 text-orange-100' :
-                           'bg-purple-500/20 border-purple-400/30 text-purple-100')
-                        }`}>
-                          <BookOpen className="w-5 h-5 flex-shrink-0" />
-                          <span className="font-medium text-sm tracking-wide scripture-text">
-                            {presentation.slides[currentSlide].scripture}
-                          </span>
+                <div className="relative z-10 h-full flex flex-col">
+                  {/* Use raw slide HTML if available to preserve original appearance */}
+                  {presentation.slides[currentSlide].rawSlideHTML ? (
+                    <div
+                      className="h-full w-full overflow-auto"
+                      dangerouslySetInnerHTML={{ __html: presentation.slides[currentSlide].rawSlideHTML }}
+                      style={{
+                        ...(presentation.slides[currentSlide].dimensions && {
+                          width: presentation.slides[currentSlide].dimensions.width + 'px',
+                          height: presentation.slides[currentSlide].dimensions.height + 'px',
+                        }),
+                        minHeight: '100%',
+                        minWidth: '100%',
+                        padding: '48px' // 3rem equivalent
+                      }}
+                    />
+                  ) : (
+                    <>
+                      {/* Header Section */}
+                      <div className="flex-shrink-0 mb-8 p-12">
+                        <div className="flex items-center justify-between mb-4">
+                          <div className="text-xs font-semibold tracking-wider text-white/60 uppercase">
+                            Slide {currentSlide + 1} of {presentation.slides.length}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <div className={`w-2 h-2 rounded-full ${
+                              currentSlide % 4 === 0 ? 'bg-blue-400' :
+                              currentSlide % 4 === 1 ? 'bg-emerald-400' :
+                              currentSlide % 4 === 2 ? 'bg-orange-400' :
+                              'bg-purple-400'
+                            } animate-pulse`}></div>
+                            <span className="text-xs text-white/60">Live</span>
+                          </div>
                         </div>
-                      </div>
-                    )}
-                  </div>
 
-                  {/* Main Content */}
-                  <div className="flex-1 flex flex-col justify-center">
-                    <div className="space-y-8">
-                      {/* Title */}
-                      <div className="animate-in fade-in-0 slide-in-from-bottom-4 duration-700">
-                        <h1 className="text-5xl md:text-6xl lg:text-7xl font-black leading-none tracking-tight text-white mb-2">
-                          {presentation.slides[currentSlide].title}
-                        </h1>
-                        <div className={`w-24 h-1 rounded-full ${
-                          currentSlide % 4 === 0 ? 'bg-blue-400' :
-                          currentSlide % 4 === 1 ? 'bg-emerald-400' :
-                          currentSlide % 4 === 2 ? 'bg-orange-400' :
-                          'bg-purple-400'
-                        }`}></div>
-                      </div>
-
-                      {/* Content Points */}
-                      <div className="space-y-6 max-w-4xl">
-                        {presentation.slides[currentSlide].content.split('\n').map((point, index) => (
-                          <div
-                            key={index}
-                            className="flex items-start gap-4 animate-in fade-in-0 slide-in-from-left-4 duration-500"
-                            style={{ animationDelay: `${(index + 2) * 150}ms` }}
-                          >
-                            <div className={`flex-shrink-0 w-3 h-3 rounded-full mt-3 ${
-                              currentSlide % 4 === 0 ? 'bg-blue-400 shadow-blue-400/50' :
-                              currentSlide % 4 === 1 ? 'bg-emerald-400 shadow-emerald-400/50' :
-                              currentSlide % 4 === 2 ? 'bg-orange-400 shadow-orange-400/50' :
-                              'bg-purple-400 shadow-purple-400/50'
-                            } shadow-lg`}></div>
-                            <div className="flex-1">
-                              <p className="text-xl md:text-2xl leading-relaxed text-white/90 font-medium">
-                                {point}
-                              </p>
+                        {/* Scripture Display */}
+                        {presentation.slides[currentSlide].scripture && (
+                          <div className="mb-6">
+                            <div className={`inline-flex items-center gap-3 px-6 py-3 rounded-2xl backdrop-blur-md border scripture-text ${
+                              designData ? 'bg-white/10 border-white/20 text-white/80' :
+                              (currentSlide % 4 === 0 ? 'bg-blue-500/20 border-blue-400/30 text-blue-100' :
+                               currentSlide % 4 === 1 ? 'bg-emerald-500/20 border-emerald-400/30 text-emerald-100' :
+                               currentSlide % 4 === 2 ? 'bg-orange-500/20 border-orange-400/30 text-orange-100' :
+                               'bg-purple-500/20 border-purple-400/30 text-purple-100')
+                            }`}>
+                              <BookOpen className="w-5 h-5 flex-shrink-0" />
+                              <span className="font-medium text-sm tracking-wide scripture-text">
+                                {presentation.slides[currentSlide].scripture}
+                              </span>
                             </div>
                           </div>
-                        ))}
+                        )}
                       </div>
-                    </div>
-                  </div>
 
-                  {/* Footer */}
-                  <div className="flex-shrink-0 mt-8 pt-6 border-t border-white/10">
-                    <div className="flex items-center justify-between text-xs text-white/50">
-                      <span className="font-medium">{presentation.topic}</span>
-                      <span className="tracking-wider uppercase">SmartPreach</span>
-                    </div>
-                  </div>
+                      {/* Main Content */}
+                      <div className="flex-1 flex flex-col justify-center px-12">
+                        <div className="space-y-8">
+                          {/* Title */}
+                          <div className="animate-in fade-in-0 slide-in-from-bottom-4 duration-700">
+                            <h1 className="text-5xl md:text-6xl lg:text-7xl font-black leading-none tracking-tight text-white mb-2">
+                              {presentation.slides[currentSlide].title}
+                            </h1>
+                            <div className={`w-24 h-1 rounded-full ${
+                              currentSlide % 4 === 0 ? 'bg-blue-400' :
+                              currentSlide % 4 === 1 ? 'bg-emerald-400' :
+                              currentSlide % 4 === 2 ? 'bg-orange-400' :
+                              'bg-purple-400'
+                            }`}></div>
+                          </div>
+
+                          {/* Content Points */}
+                          <div className="space-y-6 max-w-4xl">
+                            {presentation.slides[currentSlide].content.split('\n').map((point, index) => (
+                              <div
+                                key={index}
+                                className="flex items-start gap-4 animate-in fade-in-0 slide-in-from-left-4 duration-500"
+                                style={{ animationDelay: `${(index + 2) * 150}ms` }}
+                              >
+                                <div className={`flex-shrink-0 w-3 h-3 rounded-full mt-3 ${
+                                  currentSlide % 4 === 0 ? 'bg-blue-400 shadow-blue-400/50' :
+                                  currentSlide % 4 === 1 ? 'bg-emerald-400 shadow-emerald-400/50' :
+                                  currentSlide % 4 === 2 ? 'bg-orange-400 shadow-orange-400/50' :
+                                  'bg-purple-400 shadow-purple-400/50'
+                                } shadow-lg`}></div>
+                                <div className="flex-1">
+                                  <p className="text-xl md:text-2xl leading-relaxed text-white/90 font-medium">
+                                    {point}
+                                  </p>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Footer */}
+                      <div className="flex-shrink-0 px-12 pb-6 pt-6 border-t border-white/10">
+                        <div className="flex items-center justify-between text-xs text-white/50">
+                          <span className="font-medium">{presentation.topic}</span>
+                          <span className="tracking-wider uppercase">SmartPreach</span>
+                        </div>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
             </div>

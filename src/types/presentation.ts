@@ -5,6 +5,14 @@ export interface PresentationSlide {
   notes?: string
   background?: any
   text?: any
+  layout?: any
+  dimensions?: {
+    width: number
+    height: number
+  }
+  originalClasses?: string
+  originalStyles?: string
+  rawSlideHTML?: string
 }
 
 export interface Presentation {
