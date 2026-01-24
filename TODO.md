@@ -1,24 +1,24 @@
-Requirement
-When a user selects a specific presentation inside the PresentationModal component, the selected presentation must be rendered immediately in the existing VerseDisplay component within the same page.
+Bug Fix Requirement
+Fix the issue in the VerseDisplay component where selecting a Bible verse does not update the display when a presentation is already active.
 
-Constraints & Expectations
+Expected Behavior
 
-No page navigation or route change should occur.
+VerseDisplay must always reflect the latest user selection, whether it is:\n> - a Bible verse, or\n> - a presentation slide\n> - Selecting a Bible verse should immediately replace or override the currently displayed presentation content.
 
-State should be lifted or shared using an appropriate mechanism (e.g. parent state, context, or store) — avoid prop drilling beyond one level unless justified.
+Constraints & Implementation Notes
 
-VerseDisplay must update reactively when the selected presentation changes.
+Do not block verse updates when a presentation is present.
 
-PresentationModal should only handle selection logic, not rendering.
+Ensure state updates are reactive and predictable.\n> - Avoid tightly coupling verse selection logic to presentation logic.\n> - Prefer a single source of truth for what VerseDisplay renders.\n>
+Edge Cases to Handle
 
-The solution should be component-driven, clean, and easy to extend.
-
+Switching rapidly between presentation and verse selections\n> - Re-selecting the same verse\n> - Clearing or closing a presentation\n>
 Non-Goals
 
-Do not create a new page or duplicate VerseDisplay.
+Do not introduce a new page or duplicate display components.
 
-Do not tightly couple PresentationModal to VerseDisplay.
+Do not add unnecessary state or libraries.
 
 Documentation
 
-Update README.md to document how presentation selection flows from PresentationModal to VerseDisplay.
+Update README.md if display behavior or precedence rules change.

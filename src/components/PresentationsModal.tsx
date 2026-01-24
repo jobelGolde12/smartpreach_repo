@@ -161,6 +161,8 @@ export default function PresentationsModal({ isOpen, onClose, onPresentationSele
   const handleViewPresentation = (presentation: Presentation) => {
     if (onPresentationSelect) {
       onPresentationSelect(presentation)
+      // Close the modal after calling the parent handler
+      onClose()
     } else {
       // Fallback to navigation for backward compatibility
       onClose()

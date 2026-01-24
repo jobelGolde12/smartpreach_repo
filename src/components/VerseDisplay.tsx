@@ -54,6 +54,7 @@ const [speechSupported, setSpeechSupported] = useState(false)
   const [isPresentationModal, setIsPresentationModal] = useState(false)
   const [presentationFontSize, setPresentationFontSize] = useState(100)
   const [isPresentationReading, setIsPresentationReading] = useState(false)
+  const [activeContentType, setActiveContentType] = useState<'verse' | 'presentation' | null>(null)
  
     // Highlighting states
     const [highlights, setHighlights] = useState<any[]>([])
@@ -334,55 +335,62 @@ useEffect(() => {
      }
    }, [verse, saveCurrentVerse])
 
-   const displayText = translatedText || verse?.text || ''
+   // Determine what to display based on active content type
+  // Bible verses take precedence when selected
+  const displayText =
+    (activeContentType === 'verse' || (activeContentType === null && verse))
+      ? (translatedText || verse?.text || '')
+      : (activeContentType === 'presentation' && selectedPresentation && currentSlideIndex !== undefined)
+        ? selectedPresentation.slides[currentSlideIndex]?.content || ''
+        : (translatedText || verse?.text || '')
 
     // Speech synthesis functions
-    const readVerseAloud = useCallback(() => {
+    const readTextAloud = useCallback(() => {
       if (!speechSupported || !displayText || isReading) return
-      
+
       // Cancel any ongoing speech
       window.speechSynthesis.cancel()
-      
+
       const utterance = new SpeechSynthesisUtterance(displayText)
-      
+
       // Configure voice settings for a deep, calm male voice (Jesus-like)
       utterance.rate = 0.85 // Slightly slower for reverent tone
       utterance.pitch = 0.9 // Slightly lower pitch
       utterance.volume = 1.0 // Full volume
-      
+
       // Try to find the "Man" voice specifically and exclude "Women" voices
       const voices = window.speechSynthesis.getVoices()
-      const manVoice = voices.find(voice => 
+      const manVoice = voices.find(voice =>
         voice.name.toLowerCase().includes('man')
       )
-      
+
       // Use the "Man" voice if available, or fallback to any male voice (excluding women voices)
       if (manVoice) {
         utterance.voice = manVoice
       } else {
-        const maleVoices = voices.filter(voice => 
+        const maleVoices = voices.filter(voice =>
           !voice.name.toLowerCase().includes('women') &&
           !voice.name.toLowerCase().includes('woman') &&
           !voice.name.toLowerCase().includes('female') &&
           !voice.name.toLowerCase().includes('samantha') &&
           !voice.name.toLowerCase().includes('karen') &&
           !voice.name.toLowerCase().includes('siri') &&
-          (voice.name.toLowerCase().includes('male') || 
+          (voice.name.toLowerCase().includes('male') ||
            voice.name.toLowerCase().includes('david') ||
            voice.name.toLowerCase().includes('alex') ||
            voice.name.toLowerCase().includes('daniel') ||
            voice.name.toLowerCase().includes('man'))
         )
-        
+
         if (maleVoices.length > 0) {
           utterance.voice = maleVoices[0]
         }
       }
-      
+
       utterance.onstart = () => setIsReading(true)
       utterance.onend = () => setIsReading(false)
       utterance.onerror = () => setIsReading(false)
-      
+
       window.speechSynthesis.speak(utterance)
     }, [speechSupported, displayText, isReading])
     
@@ -397,9 +405,9 @@ useEffect(() => {
       if (isReading) {
         stopReading()
       } else {
-        readVerseAloud()
+        readTextAloud()
       }
-    }, [isReading, stopReading, readVerseAloud])
+    }, [isReading, stopReading, readTextAloud])
     
     // Load voices when they become available
     useEffect(() => {
@@ -418,6 +426,21 @@ useEffect(() => {
     
 
     
+    // Update active content type when verse or presentation is selected
+    // Bible verses take precedence when selected
+    useEffect(() => {
+      if (verse) {
+        // When a new verse is selected, it should always take precedence
+        setActiveContentType('verse')
+      } else if (selectedPresentation) {
+        // When no verse is selected but a presentation is, show the presentation
+        setActiveContentType('presentation')
+      } else {
+        // When neither is selected, reset to null
+        setActiveContentType(null)
+      }
+    }, [verse, selectedPresentation])
+
     // Notify parent component about text availability
     useEffect(() => {
       if (onTextAvailable) {
@@ -439,7 +462,7 @@ useEffect(() => {
         // Space key for voice toggle - only when not typing
         if (event.code === 'Space' && !isTyping && speechSupported && displayText.trim()) {
           event.preventDefault()
-          setIsReading(true)
+          toggleReading()
         }
         
         // F key for fullscreen toggle - only when not typing
@@ -584,7 +607,7 @@ useEffect(() => {
 
 
 
-  if (isLoading) {
+  if (isLoading && activeContentType !== 'presentation') {
     return (
       <div className="flex-1 flex items-center justify-center bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 p-8 md:p-16">
         <div className="text-center">
@@ -595,7 +618,7 @@ useEffect(() => {
     )
   }
 
-  if (!verse) {
+  if (!verse && !selectedPresentation) {
     return (
       <div className="flex-1 flex items-center justify-center bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 p-8 md:p-16">
         <div className="text-center max-w-2xl">
@@ -611,18 +634,46 @@ useEffect(() => {
     )
   }
 
-  const handlePreviousVerse = () => {
-    if (canGoPrevious && onPreviousVerse) {
+  const handleNextVerse = () => {
+    if (activeContentType === 'presentation' && selectedPresentation) {
+      // Handle presentation navigation
+      if (onSlideChange && currentSlideIndex !== undefined) {
+        if (currentSlideIndex < selectedPresentation.slides.length - 1) {
+          onSlideChange(currentSlideIndex + 1)
+        } else {
+          // If we're at the last slide and user wants to go next,
+          // consider going back to verse mode if there's a verse available
+          if (verse) {
+            setActiveContentType('verse')
+          }
+        }
+      }
+    } else if (canGoNext && onNextVerse) {
+      // Handle Bible verse navigation
       setIsNavigating(true)
-      onPreviousVerse()
+      onNextVerse()
       setTimeout(() => setIsNavigating(false), 500)
     }
   }
 
-  const handleNextVerse = () => {
-    if (canGoNext && onNextVerse) {
+  const handlePreviousVerse = () => {
+    if (activeContentType === 'presentation' && selectedPresentation) {
+      // Handle presentation navigation
+      if (onSlideChange && currentSlideIndex !== undefined) {
+        if (currentSlideIndex > 0) {
+          onSlideChange(currentSlideIndex - 1)
+        } else {
+          // If we're at the first slide and user wants to go back,
+          // consider going back to verse mode if there's a verse available
+          if (verse) {
+            setActiveContentType('verse')
+          }
+        }
+      }
+    } else if (canGoPrevious && onPreviousVerse) {
+      // Handle Bible verse navigation
       setIsNavigating(true)
-      onNextVerse()
+      onPreviousVerse()
       setTimeout(() => setIsNavigating(false), 500)
     }
   }
@@ -675,25 +726,54 @@ useEffect(() => {
               <Minimize2 className="w-6 h-6" />
             </button>
 
-            <div className="mb-8 shrink-0">
-              <p className="text-2xl md:text-3xl lg:text-4xl font-semibold tracking-wide text-blue-600 dark:text-blue-400 uppercase mb-4">
-                {verse.book_name}
-              </p>
-              <p className="text-3xl md:text-4xl lg:text-5xl font-bold text-gray-700 dark:text-gray-300">
-                Chapter {verse.chapter}:{verse.verse}
-              </p>
-            </div>
+            {(activeContentType === 'presentation' && selectedPresentation && currentSlideIndex !== undefined) ? (
+              // Render presentation slide
+              <div className="mb-8 shrink-0">
+                <p className="text-2xl md:text-3xl lg:text-4xl font-semibold tracking-wide text-blue-600 dark:text-blue-400 uppercase mb-4">
+                  {selectedPresentation.topic}
+                </p>
+                <p className="text-3xl md:text-4xl lg:text-5xl font-bold text-gray-700 dark:text-gray-300">
+                  Slide {currentSlideIndex + 1} of {selectedPresentation.slides.length}
+                </p>
+              </div>
+            ) : (
+              // Render Bible verse info
+              <div className="mb-8 shrink-0">
+                <p className="text-2xl md:text-3xl lg:text-4xl font-semibold tracking-wide text-blue-600 dark:text-blue-400 uppercase mb-4">
+                  {verse?.book_name}
+                </p>
+                <p className="text-3xl md:text-4xl lg:text-5xl font-bold text-gray-700 dark:text-gray-300">
+                  Chapter {verse?.chapter}:{verse?.verse}
+                </p>
+              </div>
+            )}
 
             <div className="relative w-full min-h-0">
-              <blockquote 
-                className={`font-serif leading-relaxed text-gray-800 dark:text-gray-100 max-w-6xl mx-auto transition-all duration-300 max-h-[50vh] overflow-y-auto ${getModalFontSizeClass()} ${
-                  textVisible && !shouldShowBlackout ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
-                } select-text`}
-                onMouseUp={handleTextSelection}
-                onSelect={handleTextSelection}
-              >
-                &ldquo;{renderHighlightedText(displayText)}&rdquo;
-              </blockquote>
+              {(activeContentType === 'presentation' && selectedPresentation && currentSlideIndex !== undefined) ? (
+                // Render presentation slide content
+                <div
+                  className={`leading-relaxed text-gray-800 dark:text-gray-100 max-w-6xl mx-auto transition-all duration-300 max-h-[50vh] overflow-y-auto ${getModalFontSizeClass()} ${
+                    textVisible && !shouldShowBlackout ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
+                  } select-text`}
+                  onMouseUp={handleTextSelection}
+                  onSelect={handleTextSelection}
+                >
+                  {selectedPresentation.slides[currentSlideIndex]?.content.split('\n').map((line, idx) => (
+                    <p key={idx} className="mb-4">{line}</p>
+                  ))}
+                </div>
+              ) : (
+                // Render Bible verse content
+                <blockquote
+                  className={`font-serif leading-relaxed text-gray-800 dark:text-gray-100 max-w-6xl mx-auto transition-all duration-300 max-h-[50vh] overflow-y-auto ${getModalFontSizeClass()} ${
+                    textVisible && !shouldShowBlackout ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
+                  } select-text`}
+                  onMouseUp={handleTextSelection}
+                  onSelect={handleTextSelection}
+                >
+                  &ldquo;{renderHighlightedText(displayText)}&rdquo;
+                </blockquote>
+              )}
               {isTranslating && (
                 <div className="absolute inset-0 flex items-center justify-center">
                   <div className="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
@@ -710,17 +790,23 @@ useEffect(() => {
           <div className={`shrink-0 ${shouldMoveNavUp ? 'p-3 md:p-4' : 'p-4 md:p-6'} flex items-center justify-between gap-2`}>
             <button
               onClick={handlePreviousVerse}
-              disabled={!canGoPrevious || isNavigating}
+              disabled={
+                (activeContentType === 'presentation' && selectedPresentation
+                  ? !(currentSlideIndex !== undefined && currentSlideIndex > 0)
+                  : !canGoPrevious) || isNavigating
+              }
               className={`flex items-center gap-2 md:gap-3 ${isLongText ? 'px-3 py-2 md:px-3 md:py-2' : 'px-4 py-3'} rounded-lg ${isLongText ? 'text-xs md:text-sm' : 'text-sm md:text-base'} font-normal transition-all ${
-                canGoPrevious && !isNavigating
+                (activeContentType === 'presentation' && selectedPresentation
+                  ? (currentSlideIndex !== undefined && currentSlideIndex > 0)
+                  : canGoPrevious) && !isNavigating
                   ? 'bg-gray-100/50 dark:bg-gray-700/30 hover:bg-gray-200/50 dark:hover:bg-gray-600/40 text-gray-600 dark:text-gray-400'
                   : 'bg-gray-50/30 dark:bg-gray-700/20 text-gray-400 dark:text-gray-500 cursor-not-allowed'
               }`}
-              aria-label="Previous verse"
-              title="Previous verse (←)"
+              aria-label={activeContentType === 'presentation' ? "Previous slide" : "Previous verse"}
+              title={activeContentType === 'presentation' ? "Previous slide (←)" : "Previous verse (←)"}
             >
               <ChevronLeft className={`w-3 h-3 md:w-5 md:h-5 ${isNavigating ? 'animate-pulse' : ''}`} />
-              <span className="hidden md:inline">Previous</span>
+              <span className="hidden md:inline">{activeContentType === 'presentation' ? "Previous" : "Previous"}</span>
             </button>
 
             <p className={`${isLongText ? 'text-xs md:text-sm' : 'text-sm md:text-base'} text-gray-500 dark:text-gray-400 flex items-center gap-2`}>
@@ -737,16 +823,22 @@ useEffect(() => {
 
             <button
               onClick={handleNextVerse}
-              disabled={!canGoNext || isNavigating}
+              disabled={
+                (activeContentType === 'presentation' && selectedPresentation
+                  ? !(currentSlideIndex !== undefined && currentSlideIndex < selectedPresentation.slides.length - 1)
+                  : !canGoNext) || isNavigating
+              }
               className={`flex items-center gap-2 md:gap-3 ${isLongText ? 'px-3 py-2 md:px-3 md:py-2' : 'px-4 py-3'} rounded-lg ${isLongText ? 'text-xs md:text-sm' : 'text-sm md:text-base'} font-normal transition-all ${
-                canGoNext && !isNavigating
+                (activeContentType === 'presentation' && selectedPresentation
+                  ? (currentSlideIndex !== undefined && currentSlideIndex < selectedPresentation.slides.length - 1)
+                  : canGoNext) && !isNavigating
                   ? 'bg-gray-100/50 dark:bg-gray-700/30 hover:bg-gray-200/50 dark:hover:bg-gray-600/40 text-gray-600 dark:text-gray-400'
                   : 'bg-gray-50/30 dark:bg-gray-700/20 text-gray-400 dark:text-gray-500 cursor-not-allowed'
               }`}
-              aria-label="Next verse"
-              title="Next verse (→)"
+              aria-label={activeContentType === 'presentation' ? "Next slide" : "Next verse"}
+              title={activeContentType === 'presentation' ? "Next slide (→)" : "Next verse (→)"}
             >
-              <span className="hidden md:inline">Next</span>
+              <span className="hidden md:inline">{activeContentType === 'presentation' ? "Next" : "Next"}</span>
               <ChevronRight className={`w-3 h-3 md:w-5 md:h-5 ${isNavigating ? 'animate-pulse' : ''}`} />
             </button>
           </div>
@@ -788,25 +880,54 @@ useEffect(() => {
         </button>
 
         <div className="flex-1 min-h-0 flex flex-col items-center justify-center text-center max-w-6xl mx-auto">
-          <div className="mb-8 shrink-0">
-            <p className="text-xl md:text-2xl lg:text-3xl font-semibold tracking-wide text-blue-600 dark:text-blue-400 uppercase mb-4">
-              {verse.book_name}
-            </p>
-            <p className="text-2xl md:text-3xl lg:text-4xl font-bold text-gray-700 dark:text-gray-300">
-              Chapter {verse.chapter}:{verse.verse}
-            </p>
-          </div>
+          {(activeContentType === 'presentation' && selectedPresentation && currentSlideIndex !== undefined) ? (
+            // Render presentation slide
+            <div className="mb-8 shrink-0">
+              <p className="text-xl md:text-2xl lg:text-3xl font-semibold tracking-wide text-blue-600 dark:text-blue-400 uppercase mb-4">
+                {selectedPresentation.topic}
+              </p>
+              <p className="text-2xl md:text-3xl lg:text-4xl font-bold text-gray-700 dark:text-gray-300">
+                Slide {currentSlideIndex + 1} of {selectedPresentation.slides.length}
+              </p>
+            </div>
+          ) : (
+            // Render Bible verse info
+            <div className="mb-8 shrink-0">
+              <p className="text-xl md:text-2xl lg:text-3xl font-semibold tracking-wide text-blue-600 dark:text-blue-400 uppercase mb-4">
+                {verse?.book_name}
+              </p>
+              <p className="text-2xl md:text-3xl lg:text-4xl font-bold text-gray-700 dark:text-gray-300">
+                Chapter {verse?.chapter}:{verse?.verse}
+              </p>
+            </div>
+          )}
 
           <div className="relative w-full min-h-0">
-            <blockquote 
-              className={`font-serif leading-relaxed text-gray-800 dark:text-gray-100 max-w-5xl mx-auto transition-all duration-500 max-h-[45vh] overflow-y-auto ${getFontSizeClass()} ${
-                textVisible && !shouldShowBlackout ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-4 scale-95'
-              } relative select-text`}
-              onMouseUp={handleTextSelection}
-              onSelect={handleTextSelection}
-            >
-              &ldquo;{renderHighlightedText(displayText)}&rdquo;
-            </blockquote>
+            {(activeContentType === 'presentation' && selectedPresentation && currentSlideIndex !== undefined) ? (
+              // Render presentation slide content
+              <div
+                className={`leading-relaxed text-gray-800 dark:text-gray-100 max-w-5xl mx-auto transition-all duration-500 max-h-[45vh] overflow-y-auto ${getFontSizeClass()} ${
+                  textVisible && !shouldShowBlackout ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-4 scale-95'
+                } relative select-text`}
+                onMouseUp={handleTextSelection}
+                onSelect={handleTextSelection}
+              >
+                {selectedPresentation.slides[currentSlideIndex]?.content.split('\n').map((line, idx) => (
+                  <p key={idx} className="mb-4">{line}</p>
+                ))}
+              </div>
+            ) : (
+              // Render Bible verse content
+              <blockquote
+                className={`font-serif leading-relaxed text-gray-800 dark:text-gray-100 max-w-5xl mx-auto transition-all duration-500 max-h-[45vh] overflow-y-auto ${getFontSizeClass()} ${
+                  textVisible && !shouldShowBlackout ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-4 scale-95'
+                } relative select-text`}
+                onMouseUp={handleTextSelection}
+                onSelect={handleTextSelection}
+              >
+                &ldquo;{renderHighlightedText(displayText)}&rdquo;
+              </blockquote>
+            )}
             {isTranslating && (
               <div className="absolute inset-0 flex items-center justify-center">
                 <div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
@@ -823,17 +944,23 @@ useEffect(() => {
          <div className={`shrink-0 flex items-center justify-between ${shouldMoveNavUp ? 'mt-4 md:mt-6' : 'mt-12'}`}>
           <button
             onClick={handlePreviousVerse}
-            disabled={!canGoPrevious || isNavigating}
+            disabled={
+              (activeContentType === 'presentation' && selectedPresentation
+                ? !(currentSlideIndex !== undefined && currentSlideIndex > 0)
+                : !canGoPrevious) || isNavigating
+            }
             className={`flex items-center gap-2 md:gap-3 ${isLongText ? 'px-3 py-2 md:px-3 md:py-2' : 'px-4 py-3'} rounded-lg ${isLongText ? 'text-xs md:text-sm' : 'text-sm md:text-base'} font-normal transition-all ${
-              canGoPrevious && !isNavigating
+              (activeContentType === 'presentation' && selectedPresentation
+                ? (currentSlideIndex !== undefined && currentSlideIndex > 0)
+                : canGoPrevious) && !isNavigating
                 ? 'bg-gray-100/50 dark:bg-gray-700/30 hover:bg-gray-200/50 dark:hover:bg-gray-600/40 text-gray-600 dark:text-gray-400'
                 : 'bg-gray-50/30 dark:bg-gray-700/20 text-gray-400 dark:text-gray-500 cursor-not-allowed'
             }`}
-            aria-label="Previous verse"
-            title="Previous verse (←)"
+            aria-label={activeContentType === 'presentation' ? "Previous slide" : "Previous verse"}
+            title={activeContentType === 'presentation' ? "Previous slide (←)" : "Previous verse (←)"}
           >
             <ChevronLeft className={`w-3 h-3 md:w-5 md:h-5 ${isNavigating ? 'animate-pulse' : ''}`} />
-            <span className="hidden md:inline">Previous</span>
+            <span className="hidden md:inline">{activeContentType === 'presentation' ? "Previous" : "Previous"}</span>
           </button>
 
           <p className={`${isLongText ? 'text-xs md:text-sm' : 'text-sm md:text-base'} text-gray-500 dark:text-gray-400 flex items-center gap-2`}>
@@ -850,16 +977,22 @@ useEffect(() => {
 
           <button
             onClick={handleNextVerse}
-            disabled={!canGoNext || isNavigating}
+            disabled={
+              (activeContentType === 'presentation' && selectedPresentation
+                ? !(currentSlideIndex !== undefined && currentSlideIndex < selectedPresentation.slides.length - 1)
+                : !canGoNext) || isNavigating
+            }
             className={`flex items-center gap-2 md:gap-3 ${isLongText ? 'px-3 py-2 md:px-3 md:py-2' : 'px-4 py-3'} rounded-lg ${isLongText ? 'text-xs md:text-sm' : 'text-sm md:text-base'} font-normal transition-all ${
-              canGoNext && !isNavigating
+              (activeContentType === 'presentation' && selectedPresentation
+                ? (currentSlideIndex !== undefined && currentSlideIndex < selectedPresentation.slides.length - 1)
+                : canGoNext) && !isNavigating
                 ? 'bg-gray-100/50 dark:bg-gray-700/30 hover:bg-gray-200/50 dark:hover:bg-gray-600/40 text-gray-600 dark:text-gray-400'
                 : 'bg-gray-50/30 dark:bg-gray-700/20 text-gray-400 dark:text-gray-500 cursor-not-allowed'
             }`}
-            aria-label="Next verse"
-            title="Next verse (→)"
+            aria-label={activeContentType === 'presentation' ? "Next slide" : "Next verse"}
+            title={activeContentType === 'presentation' ? "Next slide (→)" : "Next verse (→)"}
           >
-            <span className="hidden md:inline">Next</span>
+            <span className="hidden md:inline">{activeContentType === 'presentation' ? "Next" : "Next"}</span>
             <ChevronRight className={`w-3 h-3 md:w-5 md:h-5 ${isNavigating ? 'animate-pulse' : ''}`} />
           </button>
         </div>
