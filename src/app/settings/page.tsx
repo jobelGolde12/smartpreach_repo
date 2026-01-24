@@ -1,8 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { Type, Volume2, Palette, Moon, Sun, Monitor } from 'lucide-react'
+import { Type, Volume2, Palette, Moon, Sun, Monitor, Wifi } from 'lucide-react'
 import { useTheme } from '@/components/ThemeProvider'
+import { OfflineSettings } from '@/components/OfflineSettings'
 
 type Theme = 'light' | 'dark' | 'system'
 
@@ -133,6 +134,9 @@ export default function Settings() {
               </div>
             </div>
           </div>
+
+          {/* Offline Settings */}
+          <OfflineSettings />
 
           {/* Current Selection Display */}
           <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-6">

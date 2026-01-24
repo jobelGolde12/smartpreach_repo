@@ -5,7 +5,9 @@ import { useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
 
-import { FaGoogle, FaEye, FaEyeSlash, FaUser, FaLock } from 'react-icons/fa';
+import { FaGoogle, FaEye, FaEyeSlash, FaUser, FaLock, FaWifi } from 'react-icons/fa';
+import { offlineAuthService } from '@/lib/offline/authService';
+import { useOfflineStatus } from '@/hooks/useOfflineStatus';
 
 class Line {
   x: number;
@@ -52,12 +54,14 @@ class Line {
 export default function LoginPage() {
   const router = useRouter();
   const { data: session, status } = useSession();
+  const { isOnline, isOffline } = useOfflineStatus();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+  const [loginMode, setLoginMode] = useState<'online' | 'offline'>('online');
 
   // Email validation regex
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -163,24 +167,29 @@ export default function LoginPage() {
     }
 
     try {
-      const response = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ email, password }),
-      });
+      const result = await offlineAuthService.login(email, password);
 
-      const data = await response.json();
+      if (result.success && result.user) {
+        // If online login was successful, cache user for offline use
+        if (!result.isOffline) {
+          const response = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ email, password }),
+          });
 
-      if (!response.ok) {
-        setError(data.error || 'Login failed');
-        setIsLoading(false);
-        return;
-      }
+          const data = await response.json();
+          
+          if (data.success && data.user.hashedPassword) {
+            await offlineAuthService.cacheUserForOffline(data.user);
+          }
+        }
 
-      if (data.success) {
         router.push('/dashboard');
+      } else {
+        setError(result.error || 'Login failed');
       }
     } catch (error) {
       console.error('Login error:', error);
@@ -205,7 +214,7 @@ export default function LoginPage() {
       {/* Main Login Card - No border, no shadow */}
       <div className="relative w-full max-w-md">
         <div className="relative p-8 bg-white/95 dark:bg-gray-800/95 backdrop-blur-sm rounded-2xl shadow-xl hover:shadow-2xl transition-shadow duration-300">
-          {/* Header without icon */}
+          {/* Header with connectivity status */}
           <div className="text-center mb-8">
             <h1 className="text-4xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
               Welcome Back
@@ -213,6 +222,32 @@ export default function LoginPage() {
             <p className="text-gray-600 dark:text-gray-400 mt-2">
               Sign in to your account
             </p>
+            
+            {/* Connection Status Indicator */}
+            <div className="mt-4 flex items-center justify-center space-x-2">
+              {isOnline ? (
+                <>
+                  <FaWifi className="text-green-500" />
+                  <span className="text-sm text-green-600 dark:text-green-400">Online</span>
+                </>
+              ) : (
+                <>
+                  <div className="relative">
+                    <FaWifi className="text-gray-400" />
+                    <FaWifi className="text-gray-400 absolute top-0 left-0 scale-75 opacity-50" />
+                  </div>
+                  <span className="text-sm text-gray-600 dark:text-gray-400">Offline Mode</span>
+                </>
+              )}
+            </div>
+            
+            {isOffline && (
+              <div className="mt-3 p-3 bg-amber-50 dark:bg-amber-900/20 rounded-lg border border-amber-200 dark:border-amber-800">
+                <p className="text-xs text-amber-700 dark:text-amber-300">
+                  You're currently offline. You can only login with accounts that have been used before while online.
+                </p>
+              </div>
+            )}
           </div>
 
           {error && (

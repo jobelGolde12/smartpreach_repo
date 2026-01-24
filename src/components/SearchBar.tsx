@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { Search } from 'lucide-react'
+import { useOfflineStatus } from '../hooks/useOfflineStatus'
 
 interface SearchBarProps {
   onSearch: (query: string) => void
@@ -10,6 +11,7 @@ interface SearchBarProps {
 
 export default function SearchBar({ onSearch, isLoading }: SearchBarProps) {
   const [query, setQuery] = useState('')
+  const { isOffline } = useOfflineStatus()
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -26,7 +28,7 @@ export default function SearchBar({ onSearch, isLoading }: SearchBarProps) {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by verse (e.g., John 3:16) or keyword (e.g., love)..."
+            placeholder={isOffline ? "Search cached verses only..." : "Search by verse (e.g., John 3:16) or keyword (e.g., love)..."}
             className="w-full px-4 py-2 pl-12 text-sm bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 dark:focus:border-blue-400 transition-all shadow-sm"
             disabled={isLoading}
           />

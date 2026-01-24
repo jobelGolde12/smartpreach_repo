@@ -1,165 +1,305 @@
-You are an AI assistant specialized in web development, file processing, and presentation systems. I have an existing PPTX import feature in my Next.js application that currently allows users to upload PowerPoint files and view them in the browser. use pptxjs, mammoth.js, and JSZip or other tools need to implement this feature.
+TODO: Offline & Backup Mode
 
-Enhancement Objectives
-enhance the existing PPTX import feature to achieve the following improvements:
+Goal: Ensure Smart Preach works reliably during live services even without internet, with automatic sync when connectivity returns.
 
-1. Fidelity and Visual Accuracy Improvements
-Exact Visual Preservation: Enhance the rendering system to maintain pixel-perfect accuracy of the original PPTX design, including subtle gradients, shadows, and effects
+1. Define Offline Scope & Behavior
+☐ Identify offline-capable features
 
-Advanced Layout Engine: Improve element positioning system to handle complex slide layouts, overlapping elements, and grouping
+Verse search (cached verses only)
 
-Master Slide Support: Implement master slide template recognition and application to maintain consistent styling across slides
+Displaying favorites and recent verses
 
-Theme Inheritance System: Create a robust theme inheritance mechanism that properly cascades styles from presentation themes to individual slides
+Presentations (pre-downloaded)
 
-2. Advanced Font Handling System
-Dynamic Font Detection & Loading: Implement a font detection system that identifies all fonts used in the PPTX, even if they're not standard web fonts
+Notes (read & write)
 
-Font Fallback Strategy: Create intelligent font substitution for unavailable fonts while maintaining character spacing and layout integrity
+Live verse display (local-only session)
 
-Web Font Conversion: Develop a mechanism to convert embedded fonts to web-friendly formats (WOFF2, WOFF) with proper licensing considerations
+☐ Define offline limitations
 
-Font Metric Preservation: Ensure text boxes maintain exact dimensions by preserving original font metrics
+No live Bible API calls
 
-3. Image and Media Optimization Pipeline
-Format-Aware Optimization: Implement format-specific optimization (JPEG for photos, PNG for graphics, SVG for vector art)
+No AI suggestions
 
-Lazy Loading Strategy: Create an intelligent lazy loading system for images based on slide visibility
+No live remote controller (unless LAN-only)
 
-Progressive Loading: Implement progressive image loading with low-quality placeholders
+Display clear “Offline Mode” indicator
 
-Responsive Image Generation: Generate multiple image sizes for different viewports while maintaining aspect ratios
+2. Add Offline Storage Layer
+☐ Choose client-side storage
 
-4. Animation and Transition Support
-Animation Timeline: Implement a system to parse and recreate PowerPoint animations with timing controls
+Use IndexedDB for structured data
 
-Transition Effects: Support slide transition effects (fade, slide, zoom, etc.) with customizable speed
+Use Cache Storage API for API responses and assets
 
-Interactive Elements: Enable click-based animations and transitions as in the original presentation
+☐ Create local storage schema
 
-Animation Preview Controls: Add play/pause/rewind controls for animated presentations
+Store the following locally:
 
-5. Performance Optimization
-Incremental Processing: Process large PPTX files in chunks to prevent browser freezes
+Verses
 
-Virtualized Slide Rendering: Implement virtual rendering for presentations with many slides
+reference
 
-Memory Management: Add automatic cleanup of processed data and cached elements
+book
 
-Web Worker Integration: Move heavy processing to web workers to keep UI responsive
+chapter
 
-6. Interactive Features
-Presenter Mode: Create a presenter view with speaker notes, timer, and next slide preview
+verse
 
-Annotation Tools: Add drawing, highlighting, and text annotation capabilities on slides
+text
 
-Collaboration Features: Enable real-time collaborative viewing with cursor sharing
+translation
 
-Comment System: Implement a comment/note system tied to specific slide elements
+last_used_at
 
-7. Export and Integration Capabilities
-Multi-format Export: Enhance export options to include PDF, PNG, HTML, and interactive web formats
+Presentations
 
-Embed Code Generation: Create embeddable iframe code for presentations
+id
 
-API Integration: Develop RESTful endpoints for server-side processing
+title
 
-CMS Integration: Enable direct import into content management systems
+ordered verse references
 
-8. Accessibility Enhancements
-Screen Reader Support: Implement proper ARIA labels and semantic structure
+created_at
 
-Keyboard Navigation: Full keyboard accessibility for all interactive elements
+updated_at
 
-High Contrast Mode: Support for accessibility modes without breaking design
+Notes
 
-Text-to-Speech: Integration with browser text-to-speech APIs
+id
 
-9. Analytics and User Experience
-Usage Analytics: Track user interactions with slides (time spent, interactions)
+title
 
-Heatmap Generation: Create visual heatmaps of slide engagement
+content
 
-Performance Metrics: Monitor and optimize rendering performance
+linked verse references
 
-User Preference Persistence: Save user settings (zoom, theme, layout)
+updated_at
 
-10. Advanced Parsing Capabilities
-Smart Content Recognition: AI-powered recognition of content types and structure
+sync_status (pending / synced)
 
-Data Extraction: Extract structured data from charts and tables
+3. Implement Service Worker
+☐ Register Service Worker
 
-Multilingual Support: Better handling of RTL languages and complex scripts
+Register on app load
 
-Version Comparison: Ability to compare different versions of the same presentation
+Ensure compatibility with Next.js App Router
 
-Technical Implementation Considerations
-Please provide enhancement strategies that consider:
+☐ Cache static assets
 
-Compatibility with existing codebase structure
+CSS
 
-Incremental rollout strategy to avoid breaking changes
+JS bundles
 
-Testing approach for each enhancement
+Fonts
 
-Performance benchmarks to measure improvements
+Icons
 
-Backward compatibility with already imported presentations
+☐ Cache API responses
 
-Output Requirements
-For each enhancement area, please provide:
+/api/verses
 
-Implementation strategy with clear step-by-step approach
+/api/presentations
 
-Required architectural changes to the existing system
+/api/notes
 
-Potential challenges and mitigation strategies
+☐ Offline fallback logic
 
-Testing methodology to ensure quality
+Serve cached responses when network fails
 
-Performance considerations and optimization tips
+Return meaningful errors when data is unavailable
 
-User experience improvements for each enhancement
+4. Pre-Download Content for Offline Use
+☐ Add “Download for Offline” button
 
-Constraints and Guidelines
-DO NOT provide actual code implementations (I already have the base system)
+Available for:
 
-DO focus on architectural improvements and strategic approaches
+Presentations
 
-DO consider scalability from small to enterprise-level presentations
+Favorite verses
 
-DO address security concerns around file uploads and processing
+Sermon notes
 
-DO consider mobile and tablet compatibility
+☐ Pre-fetch required data
 
-DO maintain SEO friendliness for presentation content
+All verses used in a presentation
 
-DO ensure compliance with data privacy regulations
+Notes content
 
-Success Metrics
-Please define measurable success criteria for each enhancement area, including:
+Metadata (font size, slide order)
 
-Visual accuracy improvement percentage
+☐ Save pre-fetched data locally
 
-Performance metrics (load time, memory usage)
+Store in IndexedDB
 
-User engagement indicators
+Mark as offline_ready = true
 
-Accessibility compliance scores
+5. Offline Verse Search Logic
+☐ Detect offline state
 
-Browser compatibility coverage
+Use navigator.onLine
 
-Response Structure
-Organize your enhancement recommendations by priority (High, Medium, Low impact) and implementation complexity. For each recommendation, clearly state:
+Listen for online / offline events
 
-The problem it solves
+☐ Modify search behavior
 
-How it improves upon the current implementation
+Online → normal API search
 
-Estimated development effort
+Offline → local IndexedDB search only
 
-Dependencies on other enhancements
+☐ UI indicators
 
-Risk factors and mitigation
+Show “Offline Results” label
 
-Please proceed with providing detailed enhancement strategies for my existing PPTX import feature based on these comprehensive requirements.
+Disable voice search when offline
+
+6. Offline Editing & Queue System
+☐ Allow offline note editing
+
+Create / edit notes while offline
+
+Save locally with sync_status = pending
+
+☐ Track pending changes
+
+Maintain a local queue:
+
+New notes
+
+Updated notes
+
+Deleted notes
+
+Favorite changes
+
+☐ Conflict strategy
+
+Use updated_at timestamps
+
+Last-write-wins with warning banner if conflict detected
+
+7. Auto-Sync When Online
+☐ Detect reconnection
+
+Listen to online event
+
+☐ Sync pending data to Turso
+
+Push queued changes via Server Actions
+
+Update sync status on success
+
+☐ Pull latest server updates
+
+Refresh:
+
+Favorites
+
+Notes
+
+Presentations
+
+☐ Handle sync failures
+
+Retry with exponential backoff
+
+Display sync error indicator
+
+8. Offline Live Session Fallback
+☐ Enable local-only live session
+
+Disable QR remote access
+
+Local navigation only
+
+☐ Store live session state locally
+
+Current verse reference
+
+Slide index
+
+Font size
+
+Blackout state
+
+☐ Restore session on reload
+
+Recover last verse and slide
+
+Maintain preaching continuity
+
+9. UI & UX Enhancements
+☐ Offline status indicator
+
+Persistent banner or icon
+
+Clear messaging (“Offline Mode Active”)
+
+☐ Sync status feedback
+
+Syncing…
+
+Synced
+
+Sync failed
+
+☐ Manual sync button
+
+Force re-sync if automatic sync fails
+
+10. Security & Data Integrity
+☐ Encrypt local sensitive data (optional)
+
+Notes content
+
+Session tokens
+
+☐ Validate data before sync
+
+Prevent malformed or duplicated records
+
+11. Testing & Edge Cases
+☐ Test scenarios
+
+App load without internet
+
+Sudden disconnect during preaching
+
+Multiple offline edits before reconnect
+
+Partial sync failure
+
+☐ Performance checks
+
+IndexedDB size limits
+
+Cache cleanup strategy
+
+Old data eviction policy
+
+12. Documentation & Settings
+☐ Add Offline Mode section to Settings
+
+Enable/disable offline caching
+
+Clear offline data
+
+☐ Update README
+
+Offline capabilities
+
+Limitations
+
+Best practices for live services
+
+🎯 Completion Criteria
+
+Offline Mode is considered done when:
+
+A pastor can preach using cached content with zero internet
+
+Notes can be edited offline and safely synced later
+
+Presentations load instantly in offline mode
+
+The app clearly communicates offline and sync states

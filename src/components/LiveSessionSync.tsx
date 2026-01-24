@@ -32,29 +32,31 @@ export default function LiveSessionSync({
     }
 
     // Handle verse change only if reference actually changed and is different from current verse
-    if (session.current_reference && 
-        currentVerse?.reference !== session.current_reference &&
-        lastProcessedRef.current !== session.current_reference) {
+    const currentReference = 'current_reference' in session ? session.current_reference : session.current_verse_reference;
+    
+    if (currentReference && 
+        currentVerse?.reference !== currentReference &&
+        lastProcessedRef.current !== currentReference) {
       
-      console.log('LiveSessionSync: Verse reference changed to:', session.current_reference)
+      console.log('LiveSessionSync: Verse reference changed to:', currentReference)
       
-      // Debounce the API call to prevent rapid requests
+      // Debounce API call to prevent rapid requests
       debounceTimeoutRef.current = setTimeout(() => {
-        fetch(`/api/verses?q=${encodeURIComponent(session.current_reference!)}&type=auto`)
+        fetch(`/api/verses?q=${encodeURIComponent(currentReference)}&type=auto`)
           .then(res => res.json())
           .then(data => {
             if (data.verses?.length > 0) {
               console.log('LiveSessionSync: Fetched verse:', data.verses[0].reference)
               onVerseChange(data.verses[0])
-              lastProcessedRef.current = session.current_reference
+              lastProcessedRef.current = currentReference
             } else {
-              console.warn('LiveSessionSync: No verses found for reference:', session.current_reference)
-              lastProcessedRef.current = session.current_reference
+              console.warn('LiveSessionSync: No verses found for reference:', currentReference)
+              lastProcessedRef.current = currentReference
             }
           })
           .catch(error => {
             console.error('Error fetching verse from session:', error)
-            lastProcessedRef.current = session.current_reference
+            lastProcessedRef.current = currentReference
           })
       }, 300) // 300ms debounce delay
     }
@@ -64,7 +66,7 @@ export default function LiveSessionSync({
 
     // Handle font size change
     onFontSizeChange(session.font_size)
-  }, [session?.current_reference, session?.is_blackout, session?.font_size, currentVerse?.reference, onVerseChange, onBlackoutChange, onFontSizeChange])
+  }, [session, currentVerse?.reference, onVerseChange, onBlackoutChange, onFontSizeChange])
 
   return null // This is a sync-only component
 }

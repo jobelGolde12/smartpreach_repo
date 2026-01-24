@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { useSession } from 'next-auth/react'
+import { useOfflineSession } from '@/hooks/useOfflineSession'
 import { 
   Plus, 
   ArrowLeft, 
@@ -35,7 +35,7 @@ const CARD_COLORS = [
 ]
 
 export default function NotesPage() {
-  const { data: session } = useSession()
+  const { user: session } = useOfflineSession()
   const [notes, setNotes] = useState<Note[]>([])
   const [favoriteNotes, setFavoriteNotes] = useState<Note[]>([])
   const [view, setView] = useState<'list' | 'favorites' | 'add' | 'edit'>('list')
@@ -49,12 +49,12 @@ export default function NotesPage() {
   const [lineCount, setLineCount] = useState(1)
 
   const loadNotes = useCallback(async () => {
-    if (!session?.user?.id) return
+    if (!session?.id) return
     setLoading(true)
     try {
       const [userNotes, favNotes] = await Promise.all([
-        getNotes(session.user.id),
-        getFavoriteNotes(session.user.id)
+        getNotes(session.id),
+        getFavoriteNotes(session.id)
       ])
       setNotes(userNotes)
       setFavoriteNotes(favNotes)
@@ -63,7 +63,7 @@ export default function NotesPage() {
     } finally {
       setLoading(false)
     }
-  }, [session?.user?.id])
+  }, [session?.id])
 
   useEffect(() => {
     loadNotes()
@@ -160,7 +160,7 @@ export default function NotesPage() {
   }, [view, content])
 
   const handleSave = async () => {
-    if (!session?.user?.id) return;
+    if (!session?.id) return;
     
     const editorHtml = editorRef.current?.innerHTML || '';
     const contentToSave = htmlToMarkdown(editorHtml).trim();
@@ -184,7 +184,7 @@ export default function NotesPage() {
           await loadNotes(); // fallback
         }
       } else {
-        const result = await createNote(session.user.id, titleToSave, contentToSave);
+        const result = await createNote(session.id, titleToSave, contentToSave);
         if (result.success && result.note) {
           setNotes(prev => [result.note!, ...prev]);
         } else {
@@ -202,7 +202,7 @@ export default function NotesPage() {
 
   const toggleFavorite = async (noteId: string, e: React.MouseEvent) => {
     e.stopPropagation()
-    if (!session?.user?.id) return;
+    if (!session?.id) return;
 
     const originalNotes = notes;
     const originalFavoriteNotes = favoriteNotes;
@@ -231,7 +231,7 @@ export default function NotesPage() {
 
   const deleteNote = async (noteId: string, e: React.MouseEvent) => {
     e.stopPropagation()
-    if (!session?.user?.id) return
+    if (!session?.id) return
 
     const originalNotes = notes;
     const originalFavoriteNotes = favoriteNotes;
@@ -255,7 +255,7 @@ export default function NotesPage() {
     return baseNotes.filter(n => n.title.toLowerCase().includes(searchQuery.toLowerCase()))
   }
 
-  if (!session?.user?.id) {
+  if (!session?.id) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-[#F2F2F2] dark:bg-slate-950">
         <p className="text-slate-600 dark:text-slate-400">Please sign in to access your notes.</p>

@@ -54,13 +54,107 @@ Black screen / fade verses temporarily
 
 Session-Based Security: Remote access is scoped to an active session using secure tokens
 
+Offline & Backup Mode
+
+Smart Preach includes a powerful Offline & Backup Mode to ensure uninterrupted preaching even when internet connectivity is unavailable.
+
+What Works Offline
+
+Display pre-downloaded Bible verses
+
+Open and run saved presentations
+
+View and edit sermon notes
+
+Access recent and favorite verses
+
+Continue preaching without page reloads or data loss
+
+Smart Offline Search
+
+When offline, verse search automatically switches to local cached data
+
+Clear indicators show when results are coming from offline storage
+
+Online search resumes automatically when connectivity returns
+
+Pre-Download for Reliability
+
+Download presentations, favorite verses, and notes ahead of time
+
+Ensures instant loading during live services
+
+Ideal for churches with unstable or limited internet
+
+Automatic Sync When Online
+
+All offline changes (notes, favorites, updates) are safely queued
+
+Data syncs automatically once the connection is restored
+
+Built-in conflict handling prevents data loss
+
+Live Session Offline Fallback
+
+Preaching can continue locally even without internet
+
+Current verse, slide position, font size, and blackout state are preserved
+
+Session state is restored on refresh or reconnect
+
+Clear Status Indicators
+
+Visible Offline Mode indicator
+
+Sync status feedback (Syncing / Synced / Failed)
+
+Manual sync option available if needed
+
+🆕 Offline Authentication & Session Management
+
+Secure offline login capabilities for uninterrupted access:
+
+Offline Authentication: Users can login without internet if they've logged in before online
+
+Automatic Credential Caching: User credentials are securely cached after successful online login
+
+Connection Status Indicator: Visual feedback showing online/offline status on login page
+
+Graceful Fallbacks: System automatically tries online first, then offline authentication
+
+Session Management: Unified handling of both online (NextAuth) and offline sessions
+
+Built-in Security: Offline sessions use time-limited tokens and secure local storage
+
+Database Reliability
+
+🆕 Enhanced IndexedDB Integration:
+
+Automatic Initialization: Database initializes on app startup with error handling
+
+Concurrent Access: Prevents multiple simultaneous initialization attempts
+
+Persistent Storage: Verses, presentations, notes, user data, and live sessions stored locally
+
+Offline Search: Fast local search through cached Bible verses and content
+
+Sync Queue: Changes made offline are queued for automatic sync when online
+
+Built for Real Church Environments
+
+Designed for areas with unreliable connectivity
+
+Prevents service disruptions
+
+Ensures peace of mind during live preaching
+
 Tech Stack
 
 Next.js (App Router) – React framework
 
 Tailwind CSS – Styling
 
-Turso (SQLite + libSQL) – Database
+Turso (SQLite + libSQL) – Primary Database
 
 TypeScript – Type safety
 
@@ -70,12 +164,20 @@ lucide-react – Icons
 
 Web Speech API – Voice recognition and text-to-speech
 
+🆕 IndexedDB – Local offline storage and caching
+
+NextAuth.js – Authentication with online/offline support
+
+bcrypt.js – Secure password hashing for offline authentication
+
 Getting Started
 Prerequisites
 
 Node.js 18+ installed
 
 npm, yarn, pnpm, or bun package manager
+
+Modern browser with IndexedDB support (for offline features)
 
 Installation
 
@@ -105,6 +207,14 @@ Edit .env and add your Turso database credentials:
 
 TURSO_DATABASE_URL=libsql://your-database-url.turso.io
 TURSO_AUTH_TOKEN=your-auth-token-here
+
+# Optional: NextAuth.js for authentication
+NEXTAUTH_URL=http://localhost:3000
+NEXTAUTH_SECRET=your-secret-key-here
+
+# Optional: Google OAuth (if using Google login)
+GOOGLE_CLIENT_ID=your-google-client-id
+GOOGLE_CLIENT_SECRET=your-google-client-secret
 
 
 For local development without Turso, you can use a local SQLite database:
@@ -211,11 +321,15 @@ Compatible with all modern browsers that support Web Speech API
 
 Notes Management
 
-Open Notes from the sidebar
+Open Notes from sidebar
 
 Create or edit sermon notes
 
 Attach Bible verses to notes for quick reference
+
+🆕 Offline Note Support: Notes work seamlessly both online and offline
+
+🆕 Auto-sync: Changes made offline sync automatically when connection restores
 
 Presentations
 

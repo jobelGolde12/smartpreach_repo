@@ -12,7 +12,7 @@ import PresentationsModal from '@/components/PresentationsModal'
 import LiveSessionSync from '@/components/LiveSessionSync'
 import { BibleVerse } from '@/lib/bibleApi'
 import { LiveSession } from '@/lib/serverActions'
-import { useSession } from 'next-auth/react'
+import { useOfflineSession } from '@/hooks/useOfflineSession'
 import { Menu, X, BookOpen, User, Settings, Languages, Mic, MicOff, Clock } from 'lucide-react'
 
 function NineDotsIcon({ className }: { className?: string }) {
@@ -76,7 +76,7 @@ interface Note {
 function DashboardContent() {
   const router = useRouter();
   const searchParams = useSearchParams()
-  const { data: session, status } = useSession();
+  const { user: session, status } = useOfflineSession();
 
   const [searchedVerses, setSearchedVerses] = useState<BibleVerse[]>([])
   const [selectedVerse, setSelectedVerse] = useState<BibleVerse | null>(null)

@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import { DM_Sans, Lora, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import ServiceWorkerProvider from "@/components/ServiceWorkerProvider";
+import { OfflineIndicator } from "@/components/OfflineIndicator";
+import { AutoSyncProvider } from "@/components/AutoSyncProvider";
 
 const dmSans = DM_Sans({
   variable: "--font-sans",
@@ -69,7 +72,11 @@ export default function RootLayout({
         suppressHydrationWarning
       >
         <ThemeProvider>
-          {children}
+          <ServiceWorkerProvider>
+            {children}
+          </ServiceWorkerProvider>
+          <OfflineIndicator />
+          <AutoSyncProvider />
         </ThemeProvider>
       </body>
     </html>

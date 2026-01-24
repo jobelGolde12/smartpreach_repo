@@ -46,12 +46,14 @@ export async function POST(request: Request) {
       },
     });
 
+    // Include hashed password in response for offline caching
     const response = NextResponse.json({
       success: true,
       user: {
         id: user.id,
         name: user.name,
         email: user.email,
+        hashedPassword: user.hashedPassword, // Include for offline authentication
       },
     });
 

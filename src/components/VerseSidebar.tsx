@@ -255,7 +255,7 @@ export default function VerseSidebar({
               </div>
             )}
 
-            {searchedVerses.length === 0 && !isLoading && !error && displaySuggestions.length > 0 && (
+            {searchedVerses.length === 0 && !isLoading && !error && !showRecentVerses && displaySuggestions.length > 0 && (
               <div className="space-y-2">
                 {displaySuggestions.map((suggestion, index) => (
                   <button
