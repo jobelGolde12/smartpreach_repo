@@ -13,6 +13,7 @@ import LiveSessionSync from '@/components/LiveSessionSync'
 import { BibleVerse } from '@/lib/bibleApi'
 import { LiveSession } from '@/lib/serverActions'
 import { useOfflineSession } from '@/hooks/useOfflineSession'
+import { Presentation } from '@/types/presentation'
 import { Menu, X, BookOpen, User, Settings, Languages, Mic, MicOff, Clock } from 'lucide-react'
 
 function NineDotsIcon({ className }: { className?: string }) {
@@ -103,6 +104,8 @@ function DashboardContent() {
   const [relatedScriptures, setRelatedScriptures] = useState<any[]>([])
   const [sessionFontSize, setSessionFontSize] = useState(100)
   const [hasText, setHasText] = useState(false)
+  const [selectedPresentation, setSelectedPresentation] = useState<Presentation | null>(null)
+  const [currentSlideIndex, setCurrentSlideIndex] = useState(0)
   const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   const recentSelectionsRef = useRef<Set<string>>(new Set())
@@ -437,6 +440,12 @@ function DashboardContent() {
     setPresentationsModalOpen(true)
   }
 
+  const handlePresentationSelect = useCallback((presentation: Presentation) => {
+    setSelectedPresentation(presentation)
+    setCurrentSlideIndex(0)
+    setPresentationsModalOpen(false)
+  }, [])
+
   const handleSessionUpdate = (session: LiveSession | null) => {
     setActiveSessionId(session?.id || null)
   }
@@ -684,6 +693,9 @@ function DashboardContent() {
             fontSize={sessionFontSize}
             onTextAvailable={setHasText}
             onVerseSaved={fetchRecentVerses}
+            selectedPresentation={selectedPresentation}
+            currentSlideIndex={currentSlideIndex}
+            onSlideChange={setCurrentSlideIndex}
           />
         </div>
 
@@ -719,6 +731,7 @@ function DashboardContent() {
       <PresentationsModal
         isOpen={presentationsModalOpen}
         onClose={() => setPresentationsModalOpen(false)}
+        onPresentationSelect={handlePresentationSelect}
       />
     </div>
   )

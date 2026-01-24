@@ -1,6 +1,7 @@
 'use client'
 
 import { BibleVerse } from '@/lib/bibleApi'
+import { Presentation } from '@/types/presentation'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Book, Maximize2, Minimize2, ChevronLeft, ChevronRight, Volume2, VolumeX } from 'lucide-react'
 import HighlightTooltip from './HighlightTooltip'
@@ -19,6 +20,9 @@ interface VerseDisplayProps {
   fontSize?: number
   onTextAvailable?: (hasText: boolean) => void
   onVerseSaved?: () => void
+  selectedPresentation?: Presentation | null
+  currentSlideIndex?: number
+  onSlideChange?: (index: number) => void
 }
 
 export default function VerseDisplay({
@@ -35,6 +39,9 @@ export default function VerseDisplay({
   fontSize = 100,
   onTextAvailable,
   onVerseSaved,
+  selectedPresentation,
+  currentSlideIndex = 0,
+  onSlideChange,
 }: VerseDisplayProps) {
   const [isModal, setIsModal] = useState(false)
   const [isNavigating, setIsNavigating] = useState(false)
@@ -42,9 +49,12 @@ export default function VerseDisplay({
   const [isTranslating, setIsTranslating] = useState(false)
   const [textVisible, setTextVisible] = useState(true)
   const [isReading, setIsReading] = useState(false)
-  const [speechSupported, setSpeechSupported] = useState(false)
-
-    
+const [speechSupported, setSpeechSupported] = useState(false)
+  const [showPresentation, setShowPresentation] = useState(false)
+  const [isPresentationModal, setIsPresentationModal] = useState(false)
+  const [presentationFontSize, setPresentationFontSize] = useState(100)
+  const [isPresentationReading, setIsPresentationReading] = useState(false)
+ 
     // Highlighting states
     const [highlights, setHighlights] = useState<any[]>([])
     const [selectedText, setSelectedText] = useState('')

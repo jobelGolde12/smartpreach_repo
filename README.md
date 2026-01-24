@@ -333,11 +333,22 @@ Attach Bible verses to notes for quick reference
 
 Presentations
 
-Open Presentations from the sidebar
+Open Presentations from sidebar
 
 Create or edit a presentation
 
 Add multiple verses and navigate them live
+
+🆕 **Presentation Selection for Display**: Select presentations from the modal to render immediately in the VerseDisplay component without page navigation
+
+**Presentation Selection Flow**:
+
+1. Open Presentations from the left sidebar
+2. Choose "Select for Display" from the dropdown menu or click the action button
+3. The selected presentation renders immediately in the main VerseDisplay area
+4. Navigate slides using arrow keys or Previous/Next buttons
+5. Close presentation using the X button in the top-right corner
+6. No page reload or navigation occurs - everything happens within the same page
 
 Responsive Design
 

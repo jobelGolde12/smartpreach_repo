@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import { X, ArrowLeft, Presentation as PresentationIcon, Download, Play, Sparkles, ChevronLeft, ChevronRight, Minimize2, BookOpen, FileUp, MoreVertical, Eye, Trash2, Edit } from 'lucide-react'
+import { X, ArrowLeft, Presentation as PresentationIcon, Download, Play, Sparkles, ChevronLeft, ChevronRight, Minimize2, BookOpen, FileUp, MoreVertical, Eye, Trash2, Edit, Monitor } from 'lucide-react'
 import { parse, Text } from 'pptxtojson'
 import { EnhancedPPTXProcessor } from '@/lib/pptxProcessor'
 import { PresentationSlide, Presentation } from '@/types/presentation'
@@ -10,11 +10,12 @@ import { PresentationSlide, Presentation } from '@/types/presentation'
 interface PresentationsModalProps {
   isOpen: boolean
   onClose: () => void
+  onPresentationSelect?: (presentation: Presentation) => void
 }
 
 type View = 'list' | 'view'
 
-export default function PresentationsModal({ isOpen, onClose }: PresentationsModalProps) {
+export default function PresentationsModal({ isOpen, onClose, onPresentationSelect }: PresentationsModalProps) {
   const router = useRouter()
   const [view, setView] = useState<View>('list')
   const [presentations, setPresentations] = useState<Presentation[]>([])
@@ -158,15 +159,20 @@ export default function PresentationsModal({ isOpen, onClose }: PresentationsMod
   }, [])
 
   const handleViewPresentation = (presentation: Presentation) => {
-    onClose()
-    setTimeout(() => {
-      try {
-        router.push(`/presentation/${presentation.id}`)
-      } catch (error) {
-        console.error('Navigation error:', error)
-        window.location.href = `/presentation/${presentation.id}`
-      }
-    }, 100)
+    if (onPresentationSelect) {
+      onPresentationSelect(presentation)
+    } else {
+      // Fallback to navigation for backward compatibility
+      onClose()
+      setTimeout(() => {
+        try {
+          router.push(`/presentation/${presentation.id}`)
+        } catch (error) {
+          console.error('Navigation error:', error)
+          window.location.href = `/presentation/${presentation.id}`
+        }
+      }, 100)
+    }
   }
 
   const handleDownloadPPT = () => {
@@ -401,9 +407,21 @@ export default function PresentationsModal({ isOpen, onClose }: PresentationsMod
                               </button>
                               
                               {/* Dropdown menu */}
-                              {activeMenu === presentation.id && (
+{activeMenu === presentation.id && (
                                 <div className="absolute right-0 top-full w-40 bg-white dark:bg-gray-800 rounded-lg shadow-xl border border-gray-200 dark:border-gray-700 z-50 animate-in fade-in-0 zoom-in-95 duration-200">
-                                 
+                                  
+                                  {onPresentationSelect && (
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation()
+                                        onPresentationSelect(presentation)
+                                      }}
+                                      className="w-full px-4 py-2.5 text-sm text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 flex items-center gap-2 transition-colors duration-150"
+                                    >
+                                      <Monitor className="w-4 h-4" />
+                                      Select for Display
+                                    </button>
+                                  )}
                                   <button
                                     onClick={(e) => handleViewPresentation(presentation)}
                                     className="w-full px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/50 flex items-center gap-2 transition-colors duration-150"
@@ -461,16 +479,20 @@ export default function PresentationsModal({ isOpen, onClose }: PresentationsMod
                             )}
                           </div>
                           
-                          {/* Action button - appears on hover */}
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              handleViewPresentation(presentation)
-                            }}
-                            className="w-full cursor-pointer mt-4 py-2 bg-gradient-to-r from-blue-500 to-purple-600 text-white text-sm font-medium rounded-lg opacity-0 group-hover:opacity-100 transform translate-y-2 group-hover:translate-y-0 transition-all duration-300 hover:shadow-lg hover:scale-[1.02]"
-                          >
-                            Open Presentation
-                          </button>
+{/* Action button - appears on hover */}
+                           <button
+                             onClick={(e) => {
+                               e.stopPropagation()
+                               if (onPresentationSelect) {
+                                 onPresentationSelect(presentation)
+                               } else {
+                                 handleViewPresentation(presentation)
+                               }
+                             }}
+                             className="w-full cursor-pointer mt-4 py-2 bg-gradient-to-r from-blue-500 to-purple-600 text-white text-sm font-medium rounded-lg opacity-0 group-hover:opacity-100 transform translate-y-2 group-hover:translate-y-0 transition-all duration-300 hover:shadow-lg hover:scale-[1.02]"
+                           >
+                             {onPresentationSelect ? 'Select for Display' : 'Open Presentation'}
+                           </button>
                         </div>
                       </div>
                     ))}
