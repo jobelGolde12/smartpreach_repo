@@ -599,9 +599,9 @@ function DashboardContent() {
       {moreOptionsOpen && (
         <>
           <div onClick={() => { setMoreOptionsOpen(false); setLanguageDropdownOpen(false) }} className="fixed inset-0 z-[9999]" />
-          <div className="fixed right-4 lg:right-[15px] top-12 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 z-[10000]">
+          <div className="fixed right-4 lg:right-[15px] top-12 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 shadow-lg z-[10000]">
             <div
-              className="px-6 py-4 flex items-center gap-3 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+              className="px-4 py-2 flex items-center gap-3 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
               onClick={() => {
                 setShowRecentVerses(!showRecentVerses)
                 setRightSidebarOpen(true) // Open right sidebar when showing recent verses
@@ -616,7 +616,9 @@ function DashboardContent() {
               <span className="text-base text-gray-700 dark:text-gray-300">Recent Verses</span>
             </div>
             <div
-              className={`px-6 py-4 flex items-center gap-3 transition-colors ${
+              className={`px-4 py-2 flex items-center gap-3 transition-colors ${
+                languageDropdownOpen ? 'bg-gray-100 dark:bg-gray-700' : ''
+              } ${
                 hasText ? 'cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700' : 'cursor-not-allowed opacity-50'
               }`}
               onMouseEnter={() => hasText && setLanguageDropdownOpen(true)}
@@ -632,24 +634,12 @@ function DashboardContent() {
                 onMouseLeave={() => setLanguageDropdownOpen(false)}
               >
                 <button
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    setSelectedLanguage('English')
-                    setMoreOptionsOpen(false)
-                    setLanguageDropdownOpen(false)
-                  }}
-                  className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+                  className="w-full px-2 py-1 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
                 >
                   English
                 </button>
                 <button
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    setSelectedLanguage('Tagalog')
-                    setMoreOptionsOpen(false)
-                    setLanguageDropdownOpen(false)
-                  }}
-                  className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+                  className="w-full px-2 py-1 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
                 >
                   Tagalog
                 </button>

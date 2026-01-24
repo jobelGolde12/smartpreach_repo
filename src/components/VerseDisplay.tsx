@@ -643,7 +643,7 @@ useEffect(() => {
                   displayText.trim() && !isTranslating
                     ? isReading
                       ? 'text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300'
-                      : 'text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300'
+                      : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
                       : 'text-gray-400 dark:text-gray-500 cursor-not-allowed'
                 }`}
                 aria-label={isReading ? "Stop reading" : "Read verse aloud"}
@@ -755,9 +755,8 @@ useEffect(() => {
             className={`absolute top-4 left-4 p-3 rounded-lg transition-colors z-50 ${
               displayText.trim() && !isTranslating
                 ? isReading
-                  ? 'text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300'
-                  : 'text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300'
-                : 'text-gray-400 dark:text-gray-500 cursor-not-allowed'
+                                  ? 'text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300'
+                                  : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'                : 'text-gray-400 dark:text-gray-500 cursor-not-allowed'
             }`}
             aria-label={isReading ? "Stop reading" : "Read verse aloud"}
             title={isReading ? "Stop reading (Space)" : "Read verse aloud (Space)"}
