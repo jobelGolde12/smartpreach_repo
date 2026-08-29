@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { fetchVerse, searchByKeyword, BibleVerse } from '@/lib/bibleApi'
 import { saveVerse, logSearch } from '@/lib/serverActions'
 import { searchVersesLocally } from '@/lib/turso'
+import { sanitizeQuery, isValidVerseQuery, rateLimit, clientIpFromHeaders } from '@/lib/security'
 
 async function searchAllSources(query: string): Promise<BibleVerse[]> {
   let results: BibleVerse[] = []
@@ -44,29 +45,32 @@ async function searchAllSources(query: string): Promise<BibleVerse[]> {
 }
 
 export async function GET(request: NextRequest) {
-  const searchParams = request.nextUrl.searchParams
-  const query = searchParams.get('q')
-  const type = searchParams.get('type') || 'auto'
-
-  if (!query) {
-    return NextResponse.json({ error: 'Query parameter is required' }, { status: 400 })
+  const ip = clientIpFromHeaders(request.headers)
+  const rl = rateLimit(`verses:get:${ip}`, 60, 60_000)
+  if (!rl.ok) {
+    return NextResponse.json({ error: 'Too many requests, please try again shortly.' }, { status: 429, headers: { 'Retry-After': '60' } })
   }
 
-  console.log('API: Search query:', query, 'type:', type)
+  const searchParams = request.nextUrl.searchParams
+  const rawQuery = searchParams.get('q')
+
+  if (!rawQuery) {
+    return NextResponse.json({ error: 'Query parameter is required' }, { status: 400 })
+  }
+  const query = sanitizeQuery(rawQuery, 120)
+  if (!isValidVerseQuery(query)) {
+    return NextResponse.json({ error: 'Invalid query' }, { status: 400 })
+  }
 
   try {
-    let verses = await searchAllSources(query)
+    const verses = await searchAllSources(query)
 
-    console.log('API: Search result count:', verses.length)
-    if (verses.length > 0) {
-      console.log('API: First verse reference:', verses[0].reference)
-    }
-
-    logSearch(query, verses.length).catch(err => {
+    // Fire-and-forget analytics; never await
+    logSearch(query, verses.length).catch((err) => {
       console.error('Failed to log search:', err)
     })
 
-    return NextResponse.json({ verses, reference: query })
+    return NextResponse.json({ verses, reference: query }, { headers: { 'X-RateLimit-Remaining': String(rl.remaining) } })
   } catch (error) {
     console.error('API Error:', error)
     return NextResponse.json(
@@ -77,6 +81,11 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const ip = clientIpFromHeaders(request.headers)
+  const rl = rateLimit(`verses:post:${ip}`, 30, 60_000)
+  if (!rl.ok) {
+    return NextResponse.json({ error: 'Too many requests' }, { status: 429, headers: { 'Retry-After': '60' } })
+  }
   try {
     const body = await request.json()
     const { reference, verses } = body
@@ -84,15 +93,20 @@ export async function POST(request: NextRequest) {
     if (!reference || !verses || !Array.isArray(verses)) {
       return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
     }
+    const cleanRef = sanitizeQuery(String(reference), 80)
+    if (!isValidVerseQuery(cleanRef)) return NextResponse.json({ error: 'Invalid reference' }, { status: 400 })
+    if (verses.length > 10) return NextResponse.json({ error: 'Too many verses' }, { status: 400 })
 
     for (const verse of verses) {
+      // Validate each verse payload minimally to avoid injection
+      if (!verse.book_name || !verse.text) continue
       await saveVerse({
-        book: verse.book_name,
-        chapter: verse.chapter,
-        verse: verse.verse,
-        text: verse.text,
+        book: sanitizeQuery(String(verse.book_name), 40),
+        chapter: Math.min(Math.max(Number(verse.chapter) || 1, 1), 150),
+        verse: Math.min(Math.max(Number(verse.verse) || 1, 1), 176),
+        text: sanitizeQuery(String(verse.text), 2000),
         translation: 'kjv',
-        reference: reference,
+        reference: cleanRef,
       })
     }
 

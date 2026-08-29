@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { BIBLE_BOOKS, BibleBook } from '@/lib/bibleData'
 import { BibleVerse } from '@/lib/bibleApi'
-import { BookOpen, ChevronRight, Loader2 } from 'lucide-react'
+import { BookOpen, ChevronRight, Loader2, Search } from 'lucide-react'
 
 type ViewState = 'books' | 'chapters' | 'verses'
 
@@ -14,10 +14,8 @@ interface BibleNavigatorContentProps {
 
 export default function BibleNavigatorContent({
   onSelectVerse,
-  isCollapsed = false,
 }: BibleNavigatorContentProps) {
   const [viewState, setViewState] = useState<ViewState>('books')
-
   const [selectedBook, setSelectedBook] = useState<BibleBook | null>(null)
   const [selectedChapter, setSelectedChapter] = useState<number | null>(null)
   const [verses, setVerses] = useState<BibleVerse[]>([])
@@ -29,9 +27,7 @@ export default function BibleNavigatorContent({
     const matchesSearch =
       book.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       book.testament.toLowerCase().includes(searchQuery.toLowerCase())
-
     const matchesTestament = selectedTestament === 'All' || book.testament === selectedTestament
-
     return matchesSearch && matchesTestament
   })
 
@@ -51,19 +47,12 @@ export default function BibleNavigatorContent({
     setSelectedChapter(chapter)
     setLoadingVerses(true)
     setViewState('verses')
-
     try {
       const reference = `${selectedBook!.name} ${chapter}`
       const response = await fetch(`/api/verses?q=${encodeURIComponent(reference)}&type=auto`)
       const data = await response.json()
-
-      if (data.verses && data.verses.length > 0) {
-        setVerses(data.verses)
-      } else {
-        setVerses([])
-      }
-    } catch (error) {
-      console.error('Error fetching verses:', error)
+      setVerses(data.verses?.length ? data.verses : [])
+    } catch {
       setVerses([])
     } finally {
       setLoadingVerses(false)
@@ -81,79 +70,54 @@ export default function BibleNavigatorContent({
     }
   }
 
-  const handleVerseClick = (verse: BibleVerse) => {
-    onSelectVerse(verse)
-  }
-
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
-      <div className="p-4 border-b border-gray-200/50 dark:border-gray-800/50">
+      <div className="p-3 border-b border-slate-100 dark:border-zinc-800 space-y-3 shrink-0">
         {viewState !== 'books' && (
           <button
             onClick={handleBack}
-            className="w-full flex items-center gap-2 px-3 py-2 text-sm font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
           >
-            <ChevronRight className="w-4 h-4 rotate-180" />
-            {viewState === 'verses' ? 'Back to Chapters' : 'Back to Books'}
+            <ChevronRight className="w-3.5 h-3.5 rotate-180" />
+            {viewState === 'verses' ? 'Back to chapters' : 'Back to books'}
           </button>
         )}
 
         {viewState === 'books' && (
           <>
-            <div className="relative mb-3">
+            <div className="relative">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search books..."
-                className="w-full px-4 py-2 pl-10 text-sm rounded-lg bg-transparent dark:text-white placeholder-gray-400 outline-none transition-all"
+                className="w-full h-8 pl-8 pr-3 text-xs bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg outline-none placeholder:text-slate-400 focus:bg-white dark:focus:bg-zinc-900 focus:border-slate-300 dark:focus:border-zinc-600 transition-colors"
               />
-              <BookOpen className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
             </div>
 
-            <div className="flex gap-2">
-              <button
-                onClick={() => setSelectedTestament('All')}
-                className={`flex-1 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                  selectedTestament === 'All'
-                    ? 'bg-gradient-to-r from-blue-500 to-purple-500 text-white shadow-lg shadow-blue-500/30'
-                    : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
-                }`}
-              >
-                All
-              </button>
-              <button
-                onClick={() => setSelectedTestament('Old')}
-                className={`flex-1 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                  selectedTestament === 'Old'
-                    ? 'bg-gradient-to-r from-blue-500 to-purple-500 text-white shadow-lg shadow-blue-500/30'
-                    : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
-                }`}
-              >
-                Old
-              </button>
-              <button
-                onClick={() => setSelectedTestament('New')}
-                className={`flex-1 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                  selectedTestament === 'New'
-                    ? 'bg-gradient-to-r from-blue-500 to-purple-500 text-white shadow-lg shadow-blue-500/30'
-                    : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
-                }`}
-              >
-                New
-              </button>
+            <div className="flex gap-1.5">
+              {(['All', 'Old', 'New'] as const).map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setSelectedTestament(t)}
+                  className={`flex-1 h-7 rounded-full text-xs font-medium transition-colors cursor-pointer ${selectedTestament === t ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900' : 'bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400 hover:bg-slate-200 dark:hover:bg-zinc-700'}`}
+                >
+                  {t}
+                </button>
+              ))}
             </div>
           </>
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4 custom-scrollbar">
+      <div className="flex-1 overflow-y-auto custom-scrollbar p-3">
         {viewState === 'books' && (
-          <div className="space-y-6">
+          <div className="space-y-5">
             {Object.entries(groupedBooks).map(([testament, books]) =>
-              books.length > 0 && (
+              books.length > 0 ? (
                 <div key={testament}>
-                  <h3 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3 top-0 bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl py-2">
+                  <h3 className="text-[11px] font-semibold tracking-widest uppercase text-slate-500 dark:text-zinc-400 px-1 mb-2">
                     {testament} Testament
                   </h3>
                   <div className="space-y-1">
@@ -161,92 +125,77 @@ export default function BibleNavigatorContent({
                       <button
                         key={book.name}
                         onClick={() => handleBookSelect(book)}
-                        className="w-full flex items-center justify-between px-4 py-3 text-left text-sm font-medium rounded-xl hover:bg-gradient-to-r hover:from-blue-50 hover:to-purple-50 dark:hover:from-gray-800 dark:hover:to-gray-800 transition-all group dark:text-gray-200"
+                        className="w-full flex items-center justify-between px-2.5 py-2.5 text-left rounded-lg hover:bg-slate-50 dark:hover:bg-zinc-800 border border-transparent hover:border-slate-200 dark:hover:border-zinc-700 transition-colors group cursor-pointer"
                       >
-                        <span className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center text-white text-xs font-bold">
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <span className="w-7 h-7 rounded-md bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 flex items-center justify-center text-[11px] font-semibold text-slate-700 dark:text-zinc-200 shrink-0">
                             {book.name[0]}
-                          </div>
-                          {book.name}
+                          </span>
+                          <span className="text-[13px] font-medium text-slate-900 dark:text-zinc-100 truncate">{book.name}</span>
                         </span>
-                        <span className="text-xs text-gray-400 group-hover:text-blue-500 transition-colors">
-                          {book.chapters} ch
-                        </span>
+                        <span className="text-xs text-slate-500 dark:text-zinc-400 shrink-0 ml-2">{book.chapters} ch</span>
                       </button>
                     ))}
                   </div>
                 </div>
-              )
+              ) : null
             )}
-
             {filteredBooks.length === 0 && (
               <div className="text-center py-12">
-                <BookOpen className="w-12 h-12 text-gray-300 dark:text-gray-700 mx-auto mb-3" />
-                <p className="text-gray-500 dark:text-gray-400">No books found</p>
+                <BookOpen className="w-8 h-8 text-slate-300 dark:text-zinc-600 mx-auto mb-2" />
+                <p className="text-xs text-slate-500 dark:text-zinc-400">No books found</p>
               </div>
             )}
           </div>
         )}
 
         {viewState === 'chapters' && selectedBook && (
-          <div className="space-y-4">
-            <div className="p-4 rounded-xl bg-gradient-to-r from-blue-50 to-purple-50 dark:from-gray-800 dark:to-gray-800">
-              <h3 className="font-semibold text-gray-800 dark:text-white mb-1">
-                {selectedBook.name}
-              </h3>
-              <p className="text-sm text-gray-500 dark:text-gray-400">
-                Select a chapter ({selectedBook.chapters} chapters)
-              </p>
+          <div className="space-y-3">
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{selectedBook.name}</h3>
+              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">{selectedBook.chapters} chapters — select one</p>
             </div>
 
-            <div className="grid grid-cols-4 gap-2">
-              {Array.from({ length: selectedBook.chapters }, (_, i) => i + 1).map(
-                (chapter) => (
-                  <button
-                    key={chapter}
-                    onClick={() => handleChapterSelect(chapter)}
-                    className={`aspect-square flex items-center justify-center rounded-xl text-sm font-medium transition-all ${
-                      selectedChapter === chapter
-                        ? 'bg-gradient-to-br from-blue-500 to-purple-500 text-white shadow-lg shadow-blue-500/30'
-                        : 'bg-gray-100 dark:bg-gray-800 hover:bg-blue-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300'
-                    }`}
-                  >
-                    {chapter}
-                  </button>
-                )
-              )}
+            <div className="grid grid-cols-5 gap-1.5">
+              {Array.from({ length: selectedBook.chapters }, (_, i) => i + 1).map((chapter) => (
+                <button
+                  key={chapter}
+                  onClick={() => handleChapterSelect(chapter)}
+                  className={`h-9 flex items-center justify-center rounded-lg text-xs font-medium transition-colors cursor-pointer ${selectedChapter === chapter ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900' : 'bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-300 border border-transparent'}`}
+                >
+                  {chapter}
+                </button>
+              ))}
             </div>
           </div>
         )}
 
         {viewState === 'verses' && (
           <div className="space-y-3">
-            <div className="px-4 py-3 rounded-xl bg-gradient-to-r from-blue-50 to-purple-50 dark:from-gray-800 dark:to-gray-800">
-              <h3 className="font-semibold text-gray-800 dark:text-white">
+            <div className="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                 {selectedBook!.name} {selectedChapter}
               </h3>
-              <p className="text-sm text-gray-500 dark:text-gray-400">
-                {verses.length} verses
-              </p>
+              <p className="text-xs text-slate-500 dark:text-zinc-400">{verses.length} verses</p>
             </div>
 
             {loadingVerses ? (
               <div className="flex items-center justify-center py-12">
-                <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
+                <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
               </div>
             ) : verses.length > 0 ? (
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 {verses.map((verse) => (
                   <button
                     key={verse.verse}
-                    onClick={() => handleVerseClick(verse)}
-                    className="w-full text-left p-4 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:border-blue-500 dark:hover:border-blue-400 transition-all group"
+                    onClick={() => onSelectVerse(verse)}
+                    className="w-full text-left p-3 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 hover:border-slate-300 dark:hover:border-zinc-600 transition-colors group cursor-pointer"
                   >
-                    <div className="flex items-start gap-3">
-                      <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center text-white text-sm font-bold">
+                    <div className="flex items-start gap-2.5">
+                      <span className="shrink-0 w-6 h-6 rounded-md bg-slate-900 dark:bg-white flex items-center justify-center text-white dark:text-slate-900 text-xs font-semibold">
                         {verse.verse}
-                      </div>
-                      <p className="text-sm text-gray-700 dark:text-gray-300 line-clamp-3 group-hover:text-gray-900 dark:group-hover:text-white transition-colors">
+                      </span>
+                      <p className="text-[13px] leading-relaxed text-slate-600 dark:text-zinc-300 line-clamp-3 group-hover:text-slate-900 dark:group-hover:text-white transition-colors">
                         {verse.text}
                       </p>
                     </div>
@@ -255,32 +204,13 @@ export default function BibleNavigatorContent({
               </div>
             ) : (
               <div className="text-center py-12">
-                <BookOpen className="w-12 h-12 text-gray-300 dark:text-gray-700 mx-auto mb-3" />
-                <p className="text-gray-500 dark:text-gray-400">No verses found</p>
+                <BookOpen className="w-8 h-8 text-slate-300 dark:text-zinc-600 mx-auto mb-2" />
+                <p className="text-xs text-slate-500 dark:text-zinc-400">No verses found</p>
               </div>
             )}
           </div>
         )}
       </div>
-
-      <style jsx global>{`
-        .custom-scrollbar::-webkit-scrollbar {
-          width: 6px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-track {
-          background: transparent;
-        }
-        .custom-scrollbar::-webkit-scrollbar-thumb {
-          background: #cbd5e1;
-          border-radius: 3px;
-        }
-        .dark .custom-scrollbar::-webkit-scrollbar-thumb {
-          background: #475569;
-        }
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-          background: #94a3b8;
-        }
-      `}</style>
     </div>
   )
 }

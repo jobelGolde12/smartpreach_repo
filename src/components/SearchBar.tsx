@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Search } from 'lucide-react'
+import { Search, Loader2 } from 'lucide-react'
 
 interface SearchBarProps {
   onSearch: (query: string) => void
@@ -22,28 +22,25 @@ export default function SearchBar({ onSearch, isLoading }: SearchBarProps) {
     <form onSubmit={handleSubmit} className="w-full">
       <div className="relative flex items-center gap-2">
         <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
           <input
+            id="verse-search"
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by verse (e.g., John 3:16) or keyword (e.g., love)..."
-            className="w-full px-4 py-2 pl-12 text-sm bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 dark:focus:border-blue-400 transition-all shadow-sm"
+            placeholder="Search verse or keyword — e.g. John 3:16 or grace"
+            className="w-full h-9 pl-9 pr-8 text-[13.5px] bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-lg outline-none placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:border-slate-300 dark:focus:border-zinc-600 focus:ring-4 focus:ring-slate-100 dark:focus:ring-zinc-800 transition-all"
             disabled={isLoading}
+            aria-label="Search Bible verses"
           />
-          <div className="absolute left-4 top-1/2 -translate-y-1/2">
-            <Search className="w-5 h-5 text-gray-400" />
-          </div>
+          <kbd className="hidden sm:inline-flex absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-[11px] font-medium text-slate-400 dark:text-zinc-500 border border-slate-200 dark:border-zinc-700 rounded px-1.5 py-0.5 bg-slate-50 dark:bg-zinc-800">/</kbd>
         </div>
         <button
           type="submit"
           disabled={isLoading || !query.trim()}
-          className="px-4 py-2 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 disabled:from-gray-400 disabled:to-gray-400 disabled:cursor-not-allowed text-white rounded-lg text-sm font-medium transition-all shadow-md hover:shadow-lg active:scale-[0.98]"
+          className="h-9 px-4 inline-flex items-center justify-center rounded-lg bg-slate-900 dark:bg-white hover:bg-slate-800 dark:hover:bg-zinc-100 disabled:bg-slate-300 dark:disabled:bg-zinc-700 disabled:text-white dark:disabled:text-zinc-500 disabled:cursor-not-allowed text-white dark:text-slate-900 text-[13px] font-medium transition-colors cursor-pointer shrink-0"
         >
-          {isLoading ? (
-            <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-          ) : (
-            'Search'
-          )}
+          {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Search'}
         </button>
       </div>
     </form>

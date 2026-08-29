@@ -1,0 +1,13 @@
+{
+  "name": "SmartPreach — Bible Verses for Preaching",
+  "short_name": "SmartPreach",
+  "description": "Instant Bible verses for preaching. Search by verse or keyword and present beautifully.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0f172a",
+  "icons": [
+    { "src": "/favicon.ico", "sizes": "48x48", "type": "image/x-icon" },
+    { "src": "/vercel.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

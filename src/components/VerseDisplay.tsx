@@ -2,7 +2,7 @@
 
 import { BibleVerse } from '@/lib/bibleApi'
 import { useState, useEffect } from 'react'
-import { Book, Maximize2, Minimize2, ChevronLeft, ChevronRight } from 'lucide-react'
+import { BookOpen, Maximize2, Minimize2, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
 
 interface VerseDisplayProps {
   verse: BibleVerse | null
@@ -30,10 +30,7 @@ export default function VerseDisplay({
   const [textVisible, setTextVisible] = useState(true)
 
   const translateText = async (text: string, targetLanguage: string) => {
-    if (targetLanguage === 'English') {
-      return text
-    }
-    
+    if (targetLanguage === 'English') return text
     try {
       const response = await fetch('/api/translate', {
         method: 'POST',
@@ -42,18 +39,15 @@ export default function VerseDisplay({
       })
       const data = await response.json()
       return data.translatedText || text
-    } catch (error) {
-      console.error('Translation error:', error)
+    } catch {
       return text
     }
   }
 
   const handleLanguageChange = async (language: string) => {
     if (!verse) return
-
     setTextVisible(false)
-    await new Promise(resolve => setTimeout(resolve, 200))
-
+    await new Promise((r) => setTimeout(r, 180))
     if (language !== 'English') {
       setIsTranslating(true)
       const translated = await translateText(verse.text, language)
@@ -62,90 +56,36 @@ export default function VerseDisplay({
     } else {
       setTranslatedText('')
     }
-
-    await new Promise(resolve => setTimeout(resolve, 100))
+    await new Promise((r) => setTimeout(r, 80))
     setTextVisible(true)
   }
 
   useEffect(() => {
-    if (verse) {
-      handleLanguageChange(selectedLanguage)
-    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (verse) handleLanguageChange(selectedLanguage)
   }, [selectedLanguage, verse])
 
   const displayText = translatedText || verse?.text || ''
-
-  const isLongText = displayText.length > 500 || displayText.split(/\s+/).filter(word => word.length > 0).length > 80
-  const shouldMoveNavUp = displayText.length >= 330
+  const isLongText = displayText.length > 520
 
   const getFontSizeClass = () => {
-    const textLength = displayText.length
-    const wordCount = displayText.split(/\s+/).filter(word => word.length > 0).length
-    const lineCount = displayText.split('\n').length
-    const avgWordLength = wordCount > 0 ? textLength / wordCount : 0
-
-    if (textLength > 800 || (wordCount > 130 && avgWordLength > 5) || lineCount > 12) {
-      return 'text-xs md:text-sm'
-    } else if (textLength > 600 || (wordCount > 100 && avgWordLength > 5) || lineCount > 10) {
-      return 'text-sm md:text-base'
-    } else if (textLength > 400 || (wordCount > 70 && avgWordLength > 4) || lineCount > 7) {
-      return 'text-base md:text-lg'
-    } else if (textLength > 250 || wordCount > 40 || lineCount > 5) {
-      return 'text-lg md:text-xl'
-    } else {
-      return 'text-xl md:text-2xl'
-    }
+    const len = displayText.length
+    if (len > 800) return 'text-[15px] md:text-[17px] leading-relaxed'
+    if (len > 550) return 'text-[16px] md:text-[19px] leading-relaxed'
+    if (len > 350) return 'text-[18px] md:text-[22px] leading-relaxed'
+    if (len > 200) return 'text-[20px] md:text-[26px] leading-[1.45]'
+    return 'text-[22px] md:text-[30px] leading-[1.4]'
   }
 
   const getModalFontSizeClass = () => {
-    const textLength = displayText.length
-    const wordCount = displayText.split(/\s+/).filter(word => word.length > 0).length
-    const lineCount = displayText.split('\n').length
-    const avgWordLength = wordCount > 0 ? textLength / wordCount : 0
-
-    if (textLength > 800 || (wordCount > 130 && avgWordLength > 5) || lineCount > 12) {
-      return 'text-sm md:text-base lg:text-lg'
-    } else if (textLength > 600 || (wordCount > 100 && avgWordLength > 5) || lineCount > 10) {
-      return 'text-base md:text-lg lg:text-xl'
-    } else if (textLength > 400 || (wordCount > 70 && avgWordLength > 4) || lineCount > 7) {
-      return 'text-lg md:text-xl lg:text-2xl'
-    } else if (textLength > 250 || wordCount > 40 || lineCount > 5) {
-      return 'text-xl md:text-2xl lg:text-3xl'
-    } else {
-      return 'text-2xl md:text-3xl lg:text-4xl'
-    }
+    const len = displayText.length
+    if (len > 800) return 'text-[17px] md:text-xl lg:text-2xl leading-relaxed'
+    if (len > 550) return 'text-lg md:text-2xl lg:text-[28px] leading-relaxed'
+    if (len > 350) return 'text-xl md:text-[28px] lg:text-[32px] leading-[1.45]'
+    return 'text-2xl md:text-3xl lg:text-4xl leading-[1.4]'
   }
 
-  const toggleModal = () => {
-    setIsModal(!isModal)
-  }
-
-  if (isLoading) {
-    return (
-      <div className="flex-1 flex items-center justify-center bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 p-8 md:p-16">
-        <div className="text-center">
-          <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-6" />
-          <p className="text-xl text-gray-600 dark:text-gray-400">Loading verse...</p>
-        </div>
-      </div>
-    )
-  }
-
-  if (!verse) {
-    return (
-      <div className="flex-1 flex items-center justify-center bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 p-8 md:p-16">
-        <div className="text-center max-w-2xl">
-          <Book className="w-32 h-32 text-gray-300 dark:text-gray-700 mx-auto mb-8" />
-          <h2 className="text-3xl font-semibold text-gray-700 dark:text-gray-300 mb-4">
-            Welcome to Smart Preach
-          </h2>
-          <p className="text-lg text-gray-500 dark:text-gray-500">
-            Search for a Bible verse to get started. You can search by verse reference or by keyword.
-          </p>
-        </div>
-      </div>
-    )
-  }
+  const toggleModal = () => setIsModal((prev) => !prev)
 
   const handlePreviousVerse = () => {
     if (canGoPrevious && onPreviousVerse) {
@@ -154,7 +94,6 @@ export default function VerseDisplay({
       setTimeout(() => setIsNavigating(false), 500)
     }
   }
-
   const handleNextVerse = () => {
     if (canGoNext && onNextVerse) {
       setIsNavigating(true)
@@ -163,164 +102,237 @@ export default function VerseDisplay({
     }
   }
 
+  // ── Keyboard shortcuts: ArrowLeft/Right for nav, F for fullscreen, Esc to exit ──
+  useEffect(() => {
+    const isTyping = () => {
+      const el = document.activeElement as HTMLElement | null
+      if (!el) return false
+      const tag = el.tagName
+      return tag === 'INPUT' || tag === 'TEXTAREA' || el.isContentEditable
+    }
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isTyping()) return
+
+      // Escape closes fullscreen
+      if (e.key === 'Escape' && isModal) {
+        e.preventDefault()
+        setIsModal(false)
+        return
+      }
+
+      // F toggles fullscreen (when verse is available)
+      if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && verse) {
+        e.preventDefault()
+        setIsModal((prev) => !prev)
+        return
+      }
+
+      // Arrow navigation
+      if (e.key === 'ArrowLeft' && canGoPrevious && onPreviousVerse && !isNavigating) {
+        e.preventDefault()
+        setIsNavigating(true)
+        onPreviousVerse()
+        setTimeout(() => setIsNavigating(false), 500)
+        return
+      }
+      if (e.key === 'ArrowRight' && canGoNext && onNextVerse && !isNavigating) {
+        e.preventDefault()
+        setIsNavigating(true)
+        onNextVerse()
+        setTimeout(() => setIsNavigating(false), 500)
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [isModal, verse, canGoPrevious, canGoNext, onPreviousVerse, onNextVerse, isNavigating])
+
+  if (isLoading) {
+    return (
+      <div className="flex-1 flex items-center justify-center bg-white dark:bg-zinc-900 p-8 md:p-12" role="status" aria-live="polite" aria-label="Loading verse">
+        <div className="text-center w-full max-w-sm">
+          <Loader2 className="w-8 h-8 animate-spin text-slate-400 mx-auto mb-4" aria-hidden="true" />
+          <p className="text-sm font-medium text-slate-500 dark:text-zinc-400">Loading verse…</p>
+          <div className="mt-6 space-y-3">
+            <div className="h-3 skeleton rounded-full w-24 mx-auto" />
+            <div className="h-6 skeleton rounded w-full" />
+            <div className="h-6 skeleton rounded w-5/6 mx-auto" />
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (!verse) {
+    return (
+      <div className="flex-1 flex items-center justify-center bg-white dark:bg-zinc-900 p-6 md:p-12">
+        <div className="text-center max-w-md w-full">
+          <div className="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-zinc-800 flex items-center justify-center mx-auto mb-5">
+            <BookOpen className="w-8 h-8 text-slate-400 dark:text-zinc-500" />
+          </div>
+          <h2 className="text-[15px] font-semibold tracking-tight text-slate-900 dark:text-white mb-2">
+            Welcome to SmartPreach
+          </h2>
+          <p className="text-sm leading-relaxed text-slate-500 dark:text-zinc-400 mb-6">
+            Search for a verse by reference — <span className="font-medium text-slate-700 dark:text-zinc-300">John 3:16</span> — or by keyword like <span className="font-medium text-slate-700 dark:text-zinc-300">grace</span> to display it for your congregation.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
+            {['John 3:16', 'love', 'Psalm 23', 'faith'].map((s) => (
+              <span key={s} className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400 border border-slate-200 dark:border-zinc-700">
+                {s}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  const navBar = (
+    <div className="flex items-center justify-between gap-3 pt-4 border-t border-slate-100 dark:border-zinc-800 mt-8">
+      <button
+        onClick={handlePreviousVerse}
+        disabled={!canGoPrevious || isNavigating}
+        className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+          canGoPrevious && !isNavigating
+            ? 'bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-700'
+            : 'bg-slate-50 dark:bg-zinc-800/50 text-slate-400 dark:text-zinc-500 cursor-not-allowed border border-transparent'
+        }`}
+        aria-label="Previous verse"
+        title="Previous verse (←)"
+      >
+        <ChevronLeft className="w-3.5 h-3.5" />
+        <span className="hidden sm:inline">Previous</span>
+      </button>
+
+      <div className="flex items-center gap-2 text-xs">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300">
+          {isTranslating ? (
+            <>
+              <Loader2 className="w-3 h-3 animate-spin" />
+              Translating
+            </>
+          ) : (
+            selectedLanguage
+          )}
+        </span>
+        <span className="hidden sm:inline text-slate-400 dark:text-zinc-500">•</span>
+        <span className="hidden sm:inline text-slate-500 dark:text-zinc-400">
+          {verse.reference}
+        </span>
+      </div>
+
+      <button
+        onClick={handleNextVerse}
+        disabled={!canGoNext || isNavigating}
+        className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+          canGoNext && !isNavigating
+            ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-zinc-100'
+            : 'bg-slate-100 dark:bg-zinc-800 text-slate-400 dark:text-zinc-500 cursor-not-allowed'
+        }`}
+        aria-label="Next verse"
+        title="Next verse (→)"
+      >
+        <span className="hidden sm:inline">Next</span>
+        <ChevronRight className="w-3.5 h-3.5" />
+      </button>
+    </div>
+  )
+
   return (
     <>
       {isModal && (
-        <div className="fixed inset-0 z-[100] bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 flex flex-col">
-          <div className="flex-1 min-h-0 p-8 md:p-16 lg:p-24 flex flex-col items-center justify-center text-center max-w-7xl mx-auto">
-            <button
-              onClick={toggleModal}
-              className="absolute top-4 right-4 p-3 rounded-lg bg-white/50 dark:bg-gray-800/50 hover:bg-white dark:hover:bg-gray-800 transition-colors z-50"
-              aria-label="Exit fullscreen"
-            >
-              <Minimize2 className="w-6 h-6 text-gray-700 dark:text-gray-300" />
-            </button>
-
-            <div className="mb-8 shrink-0">
-              <p className="text-2xl md:text-3xl lg:text-4xl font-semibold tracking-wide text-blue-600 dark:text-blue-400 uppercase mb-4">
-                {verse.book_name}
-              </p>
-              <p className="text-3xl md:text-4xl lg:text-5xl font-bold text-gray-700 dark:text-gray-300">
-                Chapter {verse.chapter}:{verse.verse}
+        <div className="fixed inset-0 z-50 bg-white dark:bg-zinc-900 flex flex-col">
+          <button
+            onClick={toggleModal}
+            className="absolute top-4 right-4 inline-flex items-center justify-center w-9 h-9 rounded-lg bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-700 transition-colors cursor-pointer"
+            aria-label="Exit fullscreen"
+            title="Exit fullscreen (Esc / F)"
+          >
+            <Minimize2 className="w-4 h-4 text-slate-700 dark:text-zinc-300" />
+          </button>
+          <div className="flex-1 min-h-0 p-6 md:p-12 lg:p-16 flex flex-col items-center justify-center text-center max-w-5xl mx-auto w-full">
+            <div className="mb-6">
+              <p className="text-xs font-semibold tracking-[0.18em] uppercase text-slate-500 dark:text-zinc-400 mb-2">{verse.book_name}</p>
+              <p className="text-2xl md:text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">
+                {verse.chapter}:{verse.verse}
               </p>
             </div>
-
-            <div className="relative w-full min-h-0">
-              <blockquote className={`font-serif leading-relaxed text-gray-800 dark:text-gray-100 max-w-6xl mx-auto transition-all duration-300 max-h-[50vh] overflow-y-auto ${getModalFontSizeClass()} ${
-                textVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
-              }`}>
+            <div className="relative w-full">
+              <blockquote
+                className={`font-serif text-slate-900 dark:text-zinc-100 max-w-4xl mx-auto transition-all duration-200 ${getModalFontSizeClass()} ${textVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1'}`}
+              >
                 &ldquo;{displayText}&rdquo;
               </blockquote>
               {isTranslating && (
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
+                <div className="absolute inset-0 flex items-center justify-center bg-white/60 dark:bg-zinc-900/60 backdrop-blur-sm">
+                  <Loader2 className="w-8 h-8 animate-spin text-slate-400" />
                 </div>
               )}
             </div>
           </div>
-
-          <div className={`shrink-0 ${shouldMoveNavUp ? 'p-3 md:p-4' : 'p-4 md:p-6'} flex items-center justify-between gap-2`}>
+          <div className="shrink-0 p-4 md:p-6 flex items-center justify-between gap-2 border-t border-slate-100 dark:border-zinc-800 max-w-5xl mx-auto w-full">
             <button
               onClick={handlePreviousVerse}
               disabled={!canGoPrevious || isNavigating}
-              className={`flex items-center gap-2 md:gap-3 ${isLongText ? 'px-3 py-2 md:px-3 md:py-2' : 'px-4 py-3'} rounded-lg ${isLongText ? 'text-xs md:text-sm' : 'text-sm md:text-base'} font-normal transition-all ${
-                canGoPrevious && !isNavigating
-                  ? 'bg-gray-100/50 dark:bg-gray-700/30 hover:bg-gray-200/50 dark:hover:bg-gray-600/40 text-gray-600 dark:text-gray-400'
-                  : 'bg-gray-50/30 dark:bg-gray-700/20 text-gray-400 dark:text-gray-500 cursor-not-allowed'
-              }`}
+              className={`inline-flex items-center gap-1.5 h-9 px-4 rounded-lg text-sm font-medium transition-colors cursor-pointer ${canGoPrevious && !isNavigating ? 'border border-slate-200 dark:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200' : 'bg-slate-100 dark:bg-zinc-800 text-slate-400 cursor-not-allowed'}`}
+              title="Previous verse (←)"
               aria-label="Previous verse"
             >
-              <ChevronLeft className={`w-3 h-3 md:w-5 md:h-5 ${isNavigating ? 'animate-pulse' : ''}`} />
-              <span className="hidden md:inline">Previous</span>
+              <ChevronLeft className="w-4 h-4" /> Previous
             </button>
-
-            <p className={`${isLongText ? 'text-xs md:text-sm' : 'text-sm md:text-base'} text-gray-500 dark:text-gray-400 flex items-center gap-2`}>
-              {isTranslating ? (
-                <>
-                  <div className={`border-2 border-blue-500 border-t-transparent rounded-full animate-spin ${isLongText ? 'w-3 h-3' : 'w-4 h-4'}`} />
-                  <span className="hidden md:inline">Translating...</span>
-                  <span className="md:hidden">...</span>
-                </>
-              ) : (
-                selectedLanguage
-              )}
-            </p>
-
+            <span className="text-sm text-slate-500 dark:text-zinc-400">{selectedLanguage}</span>
             <button
               onClick={handleNextVerse}
               disabled={!canGoNext || isNavigating}
-              className={`flex items-center gap-2 md:gap-3 ${isLongText ? 'px-3 py-2 md:px-3 md:py-2' : 'px-4 py-3'} rounded-lg ${isLongText ? 'text-xs md:text-sm' : 'text-sm md:text-base'} font-normal transition-all ${
-                canGoNext && !isNavigating
-                  ? 'bg-gray-100/50 dark:bg-gray-700/30 hover:bg-gray-200/50 dark:hover:bg-gray-600/40 text-gray-600 dark:text-gray-400'
-                  : 'bg-gray-50/30 dark:bg-gray-700/20 text-gray-400 dark:text-gray-500 cursor-not-allowed'
-              }`}
+              className={`inline-flex items-center gap-1.5 h-9 px-4 rounded-lg text-sm font-medium cursor-pointer ${canGoNext && !isNavigating ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-800' : 'bg-slate-100 dark:bg-zinc-800 text-slate-400 cursor-not-allowed'}`}
+              title="Next verse (→)"
               aria-label="Next verse"
             >
-              <span className="hidden md:inline">Next</span>
-              <ChevronRight className={`w-3 h-3 md:w-5 md:h-5 ${isNavigating ? 'animate-pulse' : ''}`} />
+              Next <ChevronRight className="w-4 h-4" />
             </button>
           </div>
         </div>
       )}
 
-      <div
-        className={`${
-          !isModal ? 'flex-1' : 'hidden'
-        } bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 p-8 md:p-16 lg:p-24 flex flex-col relative`}
-      >
+      <div className="flex-1 bg-white dark:bg-zinc-900 p-4 sm:p-6 md:p-8 lg:p-10 flex flex-col relative overflow-hidden" role="region" aria-label="Verse display" aria-live="polite">
         <button
           onClick={toggleModal}
-          className="absolute top-4 right-4 p-3 rounded-lg bg-white/50 dark:bg-gray-800/50 hover:bg-white dark:hover:bg-gray-800 transition-colors z-50"
+          className="absolute top-3 right-3 sm:top-4 sm:right-4 inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-slate-600 dark:text-zinc-300 transition-colors cursor-pointer"
           aria-label="Enter fullscreen"
+          title="Fullscreen (F)"
         >
-          <Maximize2 className="w-6 h-6 text-gray-700 dark:text-gray-300" />
+          <Maximize2 className="w-4 h-4" aria-hidden="true" />
         </button>
 
-        <div className="flex-1 min-h-0 flex flex-col items-center justify-center text-center max-w-6xl mx-auto">
-          <div className="mb-8 shrink-0">
-            <p className="text-xl md:text-2xl lg:text-3xl font-semibold tracking-wide text-blue-600 dark:text-blue-400 uppercase mb-4">
+        <div className="flex-1 min-h-0 flex flex-col items-center justify-center text-center max-w-3xl mx-auto w-full py-6">
+          <div className="mb-5">
+            <p className="text-[11px] font-semibold tracking-[0.18em] uppercase text-slate-500 dark:text-zinc-400 mb-2">
               {verse.book_name}
             </p>
-            <p className="text-2xl md:text-3xl lg:text-4xl font-bold text-gray-700 dark:text-gray-300">
-              Chapter {verse.chapter}:{verse.verse}
-            </p>
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
+              Chapter {verse.chapter} : {verse.verse}
+            </h1>
           </div>
 
-          <div className="relative w-full min-h-0">
-            <blockquote className={`font-serif leading-relaxed text-gray-800 dark:text-gray-100 max-w-5xl mx-auto transition-all duration-300 max-h-[45vh] overflow-y-auto ${getFontSizeClass()} ${
-              textVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
-            }`}>
-              &ldquo;{displayText}&rdquo;
+          <div className="relative w-full">
+            <blockquote
+              className={`font-serif text-slate-900 dark:text-zinc-100 transition-all duration-200 ${getFontSizeClass()} ${textVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1'} ${isLongText ? 'max-h-[42vh] overflow-y-auto custom-scrollbar pr-1 text-left sm:text-center' : ''}`}
+            >
+              <span className="text-slate-300 dark:text-zinc-600 font-serif mr-1">“</span>
+              {displayText}
+              <span className="text-slate-300 dark:text-zinc-600 font-serif ml-1">”</span>
             </blockquote>
             {isTranslating && (
-              <div className="absolute inset-0 flex items-center justify-center">
-                <div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
+              <div className="absolute inset-0 flex items-center justify-center bg-white/70 dark:bg-zinc-900/70">
+                <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
               </div>
             )}
           </div>
         </div>
 
-        <div className={`shrink-0 flex items-center justify-between ${shouldMoveNavUp ? 'mt-4 md:mt-6' : 'mt-12'}`}>
-          <button
-            onClick={handlePreviousVerse}
-            disabled={!canGoPrevious || isNavigating}
-            className={`flex items-center gap-2 md:gap-3 ${isLongText ? 'px-3 py-2 md:px-3 md:py-2' : 'px-4 py-3'} rounded-lg ${isLongText ? 'text-xs md:text-sm' : 'text-sm md:text-base'} font-normal transition-all ${
-              canGoPrevious && !isNavigating
-                ? 'bg-gray-100/50 dark:bg-gray-700/30 hover:bg-gray-200/50 dark:hover:bg-gray-600/40 text-gray-600 dark:text-gray-400'
-                : 'bg-gray-50/30 dark:bg-gray-700/20 text-gray-400 dark:text-gray-500 cursor-not-allowed'
-            }`}
-            aria-label="Previous verse"
-          >
-            <ChevronLeft className={`w-3 h-3 md:w-5 md:h-5 ${isNavigating ? 'animate-pulse' : ''}`} />
-            <span className="hidden md:inline">Previous</span>
-          </button>
-
-          <p className={`${isLongText ? 'text-xs md:text-sm' : 'text-sm md:text-base'} text-gray-500 dark:text-gray-400 flex items-center gap-2`}>
-            {isTranslating ? (
-              <>
-                <div className={`border-2 border-blue-500 border-t-transparent rounded-full animate-spin ${isLongText ? 'w-3 h-3' : 'w-4 h-4'}`} />
-                <span className="hidden md:inline">Translating...</span>
-                <span className="md:hidden">...</span>
-              </>
-            ) : (
-              selectedLanguage
-            )}
-          </p>
-
-          <button
-            onClick={handleNextVerse}
-            disabled={!canGoNext || isNavigating}
-            className={`flex items-center gap-2 md:gap-3 ${isLongText ? 'px-3 py-2 md:px-3 md:py-2' : 'px-4 py-3'} rounded-lg ${isLongText ? 'text-xs md:text-sm' : 'text-sm md:text-base'} font-normal transition-all ${
-              canGoNext && !isNavigating
-                ? 'bg-gray-100/50 dark:bg-gray-700/30 hover:bg-gray-200/50 dark:hover:bg-gray-600/40 text-gray-600 dark:text-gray-400'
-                : 'bg-gray-50/30 dark:bg-gray-700/20 text-gray-400 dark:text-gray-500 cursor-not-allowed'
-            }`}
-            aria-label="Next verse"
-          >
-            <span className="hidden md:inline">Next</span>
-            <ChevronRight className={`w-3 h-3 md:w-5 md:h-5 ${isNavigating ? 'animate-pulse' : ''}`} />
-          </button>
-        </div>
+        {navBar}
       </div>
     </>
   )

@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { BibleVerse } from '@/lib/bibleApi'
-import { ChevronLeft, ChevronRight, X, BookOpen, Layout, Settings, Home, FileText } from 'lucide-react'
+import { ChevronLeft, ChevronRight, X, BookOpen, Layout, Settings, FileText } from 'lucide-react'
 import BibleNavigatorContent from './BibleNavigatorContent'
 
 interface LeftSidebarProps {
@@ -26,169 +26,133 @@ export default function LeftSidebar({
   const [currentView, setCurrentView] = useState<SidebarView>('menu')
 
   const menuItems = [
-    { id: 'bible-navigator' as SidebarView, label: 'Bible Navigator', icon: BookOpen },
-    { id: 'notes' as SidebarView, label: 'Notes', icon: FileText },
-    { id: 'settings' as SidebarView, label: 'Settings', icon: Settings },
+    { id: 'bible-navigator' as SidebarView, label: 'Bible Navigator', icon: BookOpen, desc: 'Browse books & chapters' },
+    { id: 'notes' as SidebarView, label: 'Notes', icon: FileText, desc: 'Coming soon' },
+    { id: 'settings' as SidebarView, label: 'Settings', icon: Settings, desc: 'Preferences' },
   ]
 
   const handleMenuClick = (viewId: SidebarView) => {
-    if (currentView === viewId) {
-      setCurrentView('menu')
-    } else {
-      setCurrentView(viewId)
-    }
-  }
-
-  const handleBackToMenu = () => {
-    setCurrentView('menu')
+    setCurrentView((prev) => (prev === viewId ? 'menu' : viewId))
   }
 
   return (
     <>
-      {isMobileOpen && (
-        <div
-          className="fixed inset-0 bg-black/50 z-40 md:hidden"
-          onClick={onCloseMobile}
-        />
-      )}
+      {isMobileOpen && <div className="fixed inset-0 bg-slate-900/30 backdrop-blur-[1px] z-30 md:hidden" onClick={onCloseMobile} aria-hidden="true" />}
 
       <aside
         className={`
-          ${isCollapsed ? 'w-16' : 'w-[25%] min-w-[320px]'}
-          bg-white/80 dark:bg-gray-900/80
-          backdrop-blur-xl
-          border-r border-gray-200/50 dark:border-gray-800/50
-          flex flex-col
-          transition-all duration-300
-          md:translate-x-0
-          fixed inset-y-0 left-0 z-50 md:static
+          ${isCollapsed ? 'w-14' : 'w-[320px]'}
+          bg-white dark:bg-zinc-900 border-r border-slate-200 dark:border-zinc-800
+          flex flex-col shrink-0 transition-all duration-200
+          md:translate-x-0 fixed inset-y-0 left-0 z-40 md:static
           ${isMobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
           h-full
         `}
       >
-        <div className="p-4 pb-0 dark:border-gray-800/50">
-          <div className="flex items-center justify-between mb-4">
-            {!isCollapsed && (
-              <>
-                {currentView === 'menu' ? (
-                  <h2 className="text-lg font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent flex items-center gap-2">
-                    <Layout className="w-5 h-5" />
-                    Sidebar
-                  </h2>
-                ) : (
-                  <button
-                    onClick={handleBackToMenu}
-                    className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
-                  >
-                    <ChevronRight className="w-4 h-4 rotate-180" />
-                    Back to Menu
-                  </button>
-                )}
-              </>
-            )}
-            <div className="flex gap-2">
-              {onToggleCollapse && (
+        <div className="h-12 px-3 flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 shrink-0">
+          {!isCollapsed ? (
+            <>
+              {currentView === 'menu' ? (
+                <span className="text-[13px] font-semibold tracking-tight text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <Layout className="w-3.5 h-3.5 text-slate-500" />
+                  Menu
+                </span>
+              ) : (
                 <button
-                  onClick={onToggleCollapse}
-                  className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-                  aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                  onClick={() => setCurrentView('menu')}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
                 >
-                  {isCollapsed ? (
-                    <ChevronRight className="w-5 h-5" />
-                  ) : (
-                    <ChevronLeft className="w-5 h-5" />
-                  )}
+                  <ChevronRight className="w-3.5 h-3.5 rotate-180" />
+                  Back
                 </button>
               )}
-              <button
-                onClick={onCloseMobile}
-                className="md:hidden p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-                aria-label="Close sidebar"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-          </div>
-
-
+              <div className="flex items-center gap-1">
+                {onToggleCollapse && (
+                  <button
+                    onClick={onToggleCollapse}
+                    className="w-7 h-7 inline-flex items-center justify-center rounded-md hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-500 hover:text-slate-700 dark:text-zinc-400 transition-colors cursor-pointer"
+                    aria-label="Collapse"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                )}
+                <button
+                  onClick={onCloseMobile}
+                  className="md:hidden w-7 h-7 inline-flex items-center justify-center rounded-md hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                  aria-label="Close"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </>
+          ) : (
+            <button
+              onClick={onToggleCollapse}
+              className="mx-auto w-7 h-7 inline-flex items-center justify-center rounded-md hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-500 transition-colors cursor-pointer"
+              aria-label="Expand"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          )}
         </div>
 
-        {!isCollapsed && (
+        {!isCollapsed ? (
           <div className="flex-1 overflow-hidden flex flex-col">
             {currentView === 'menu' && (
-              <div className="flex-1 overflow-y-auto p-4 custom-scrollbar">
-                <div className="space-y-2">
-                  {menuItems.map((item) => (
-                    <button
-                      key={item.id}
-                      onClick={() => handleMenuClick(item.id)}
-                      className="w-full flex items-center gap-3 px-4 py-3 text-left rounded-xl hover:bg-gradient-to-r hover:from-blue-50 hover:to-purple-50 dark:hover:from-gray-800 dark:hover:to-gray-800 transition-all group dark:text-gray-200"
-                    >
-                      <item.icon className="w-5 h-5 text-gray-400 group-hover:text-blue-500 transition-colors" />
-                      <span className="font-medium">{item.label}</span>
-                    </button>
-                  ))}
-                </div>
+              <div className="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-1">
+                {menuItems.map((item) => (
+                  <button
+                    key={item.id}
+                    onClick={() => handleMenuClick(item.id)}
+                    className="w-full flex items-center gap-3 px-3 py-3 text-left rounded-xl hover:bg-slate-50 dark:hover:bg-zinc-800 border border-transparent hover:border-slate-200 dark:hover:border-zinc-700 transition-colors group cursor-pointer"
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-zinc-800 group-hover:bg-white dark:group-hover:bg-zinc-700 border border-slate-200 dark:border-zinc-700 flex items-center justify-center shrink-0 transition-colors">
+                      <item.icon className="w-4 h-4 text-slate-600 dark:text-zinc-300" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-medium text-slate-900 dark:text-white leading-none">{item.label}</p>
+                      <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">{item.desc}</p>
+                    </div>
+                  </button>
+                ))}
               </div>
             )}
 
-            {currentView === 'bible-navigator' && (
-              <BibleNavigatorContent 
-                onSelectVerse={onSelectVerse} 
-                isCollapsed={isCollapsed}
-              />
-            )}
+            {currentView === 'bible-navigator' && <BibleNavigatorContent onSelectVerse={onSelectVerse} isCollapsed={isCollapsed} />}
 
             {currentView === 'notes' && (
-              <div className="flex-1 flex items-center justify-center">
-                <div className="text-center">
-                  <FileText className="w-12 h-12 text-gray-300 dark:text-gray-700 mx-auto mb-3" />
-                  <p className="text-gray-500 dark:text-gray-400">Coming soon</p>
+              <div className="flex-1 flex items-center justify-center p-6 text-center">
+                <div>
+                  <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-zinc-800 flex items-center justify-center mx-auto mb-3">
+                    <FileText className="w-5 h-5 text-slate-400" />
+                  </div>
+                  <p className="text-sm font-medium text-slate-700 dark:text-zinc-200">Notes</p>
+                  <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">Coming soon</p>
                 </div>
               </div>
             )}
 
             {currentView === 'settings' && (
-              <div className="flex-1 flex items-center justify-center">
-                <div className="text-center">
-                  <Settings className="w-12 h-12 text-gray-300 dark:text-gray-700 mx-auto mb-3" />
-                  <p className="text-gray-500 dark:text-gray-400">Use the settings page</p>
+              <div className="flex-1 flex items-center justify-center p-6 text-center">
+                <div>
+                  <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-zinc-800 flex items-center justify-center mx-auto mb-3">
+                    <Settings className="w-5 h-5 text-slate-400" />
+                  </div>
+                  <p className="text-sm font-medium text-slate-700 dark:text-zinc-200">Settings</p>
+                  <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">Open full settings page</p>
                 </div>
               </div>
             )}
           </div>
-        )}
-
-        {isCollapsed && (
-          <div className="flex-1 flex items-center justify-center">
-            <div className="text-center">
-              <Layout className="w-8 h-8 text-gray-300 dark:text-gray-700 mx-auto mb-2" />
-              <p className="text-xs text-gray-400" style={{ writingMode: 'vertical-rl' }}>
-                Menu
-              </p>
+        ) : (
+          <div className="flex-1 flex flex-col items-center justify-center gap-2 py-6">
+            <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-zinc-800 flex items-center justify-center">
+              <Layout className="w-4 h-4 text-slate-400" />
             </div>
+            <span className="text-[10px] font-semibold tracking-widest uppercase text-slate-400 writing-vertical">Menu</span>
           </div>
         )}
       </aside>
-
-      <style jsx global>{`
-        .custom-scrollbar::-webkit-scrollbar {
-          width: 6px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-track {
-          background: transparent;
-        }
-        .custom-scrollbar::-webkit-scrollbar-thumb {
-          background: #cbd5e1;
-          border-radius: 3px;
-        }
-        .dark .custom-scrollbar::-webkit-scrollbar-thumb {
-          background: #475569;
-        }
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-          background: #94a3b8;
-        }
-      `}</style>
     </>
   )
 }

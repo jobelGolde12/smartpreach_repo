@@ -1,13 +1,13 @@
 'use client'
 
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import Link from 'next/link'
 import SearchBar from '@/components/SearchBar'
 import VerseDisplay from '@/components/VerseDisplay'
 import VerseSidebar from '@/components/VerseSidebar'
 import LeftSidebar from '@/components/LeftSidebar'
 import { BibleVerse } from '@/lib/bibleApi'
-import { Menu, X, BookOpen, User, Settings, Languages } from 'lucide-react'
+import { Menu, X, BookOpen, Settings, Languages } from 'lucide-react'
 
 function NineDotsIcon({ className }: { className?: string }) {
   return (
@@ -111,92 +111,120 @@ export default function Home() {
   const canGoNext = verseContext !== null
   const canGoPrevious = verseContext !== null && verseContext.verse > 1
 
+  // Global shortcut: "/" or Cmd/Ctrl+K to focus search, Esc to close dropdowns
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const el = document.activeElement as HTMLElement | null
+      const isTyping = el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)
+
+      if ((e.key === '/' && !isTyping) || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')) {
+        e.preventDefault()
+        document.getElementById('verse-search')?.focus()
+      }
+      if (e.key === 'Escape') {
+        setMoreOptionsOpen(false)
+        setLanguageDropdownOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
   return (
-    <div className="h-screen flex flex-col bg-gradient-to-br from-blue-50 via-white to-purple-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-800">
-      <header className="h-10 flex-shrink-0 bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl px-5 py-[2rem] relative z-50 overflow-visible">
-        <div className="h-full flex items-center justify-between w-full">
+    <div className="h-screen flex flex-col bg-[#f8fafc] dark:bg-[#0a0a0f]">
+      <header role="banner" className="h-14 shrink-0 bg-white dark:bg-zinc-900 border-b border-slate-200 dark:border-zinc-800 px-3 sm:px-4 flex items-center justify-between gap-3 relative z-40">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             onClick={() => setLeftSidebarOpen(!leftSidebarOpen)}
-            className="md:hidden p-2.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-            aria-label="Toggle Left Sidebar"
+            className="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 transition-colors cursor-pointer"
+            aria-label="Toggle navigation"
+            aria-expanded={leftSidebarOpen}
           >
-            {leftSidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            {leftSidebarOpen ? <X className="w-4.5 h-4.5" /> : <Menu className="w-4.5 h-4.5" />}
           </button>
-
-          <div className={`flex-1 transition-all duration-300 px-3 ${leftSidebarCollapsed || rightSidebarCollapsed ? 'max-w-lg' : 'max-w-lg'}`}>
-            <SearchBar onSearch={handleSearch} isLoading={isLoading} />
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors" aria-label="Profile">
-              <User className="w-5 h-5" />
-            </button>
-            <Link href="/settings" className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors" aria-label="Settings">
-              <Settings className="w-5 h-5" />
-            </Link>
-            <div className="relative">
-              <button
-                onClick={() => {
-                  setMoreOptionsOpen(prev => !prev)
-                }}
-                className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-                aria-label="More options"
-              >
-                <NineDotsIcon className="w-5 h-5" />
-              </button>
+          <div className="hidden sm:flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-slate-900 dark:bg-white flex items-center justify-center">
+              <BookOpen className="w-4 h-4 text-white dark:text-slate-900" />
             </div>
+            <span className="text-sm font-semibold tracking-tight text-slate-900 dark:text-white">SmartPreach</span>
+          </div>
+        </div>
+
+        <div className="flex-1 flex justify-center max-w-[560px] mx-auto px-1 sm:px-4">
+          <SearchBar onSearch={handleSearch} isLoading={isLoading} />
+        </div>
+
+        <div className="flex items-center gap-1 shrink-0">
+          <Link
+            href="/settings"
+            className="hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+            aria-label="Settings"
+          >
+            <Settings className="w-[18px] h-[18px]" />
+          </Link>
+          <div className="relative">
             <button
-              onClick={() => setRightSidebarOpen(!rightSidebarOpen)}
-              className="md:hidden p-2.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-              aria-label="Toggle Verses Sidebar"
+              onClick={() => setMoreOptionsOpen(prev => !prev)}
+              className="inline-flex items-center justify-center w-9 h-9 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+              aria-label="More options"
+              aria-expanded={moreOptionsOpen}
             >
-              {rightSidebarOpen ? <X className="w-5 h-5" /> : <BookOpen className="w-5 h-5" />}
+              <NineDotsIcon className="w-4 h-4" />
             </button>
           </div>
+          <button
+            onClick={() => setRightSidebarOpen(!rightSidebarOpen)}
+            className="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 transition-colors cursor-pointer"
+            aria-label="Toggle suggestions"
+            aria-expanded={rightSidebarOpen}
+          >
+            {rightSidebarOpen ? <X className="w-4.5 h-4.5" /> : <BookOpen className="w-4.5 h-4.5" />}
+          </button>
         </div>
       </header>
       {moreOptionsOpen && (
         <>
-          <div onClick={() => { setMoreOptionsOpen(false); setLanguageDropdownOpen(false) }} className="fixed inset-0 z-[9999]" />
-          <div className="fixed right-4 lg:right-[15px] top-12 bg-white dark:bg-gray-800 rounded-lg shadow-xl border border-gray-200 dark:border-gray-700 z-[10000]">
-            <div
-              className="px-6 py-4 flex items-center gap-3 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-              onMouseEnter={() => setLanguageDropdownOpen(true)}
-              onClick={() => setLanguageDropdownOpen(!languageDropdownOpen)}
-            >
-              <Languages className="w-5 h-5 text-gray-600 dark:text-gray-400" />
-              <span className="text-base text-gray-700 dark:text-gray-300">Convert to</span>
-            </div>
-            {languageDropdownOpen && (
+          <div onClick={() => { setMoreOptionsOpen(false); setLanguageDropdownOpen(false) }} className="fixed inset-0 z-30" aria-hidden="true" />
+          <div className="fixed right-3 top-[56px] w-56 bg-white dark:bg-zinc-900 rounded-xl shadow-lg border border-slate-200 dark:border-zinc-800 z-40 overflow-hidden">
+            <div className="p-1">
               <div
-                className="absolute right-full top-0 w-40 bg-white dark:bg-gray-800 rounded-lg shadow-xl border border-gray-200 dark:border-gray-700 py-2 z-[10001]"
+                className="px-3 py-2.5 flex items-center justify-between gap-3 rounded-lg hover:bg-slate-50 dark:hover:bg-zinc-800 cursor-pointer transition-colors"
                 onMouseEnter={() => setLanguageDropdownOpen(true)}
-                onMouseLeave={() => setLanguageDropdownOpen(false)}
+                onClick={() => setLanguageDropdownOpen(!languageDropdownOpen)}
               >
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    setSelectedLanguage('English')
-                    setMoreOptionsOpen(false)
-                    setLanguageDropdownOpen(false)
-                  }}
-                  className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
-                >
-                  English
-                </button>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    setSelectedLanguage('Tagalog')
-                    setMoreOptionsOpen(false)
-                    setLanguageDropdownOpen(false)
-                  }}
-                  className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
-                >
-                  Tagalog
-                </button>
+                <span className="flex items-center gap-2.5 text-sm font-medium text-slate-700 dark:text-zinc-200">
+                  <Languages className="w-4 h-4 text-slate-500" />
+                  Translate to
+                </span>
+                <span className="text-xs text-slate-500 dark:text-zinc-400">{selectedLanguage}</span>
               </div>
-            )}
+              {languageDropdownOpen && (
+                <div className="mt-1 rounded-lg border border-slate-200 dark:border-zinc-800 overflow-hidden bg-slate-50 dark:bg-zinc-800/50">
+                  {(['English', 'Tagalog'] as const).map(lang => (
+                    <button
+                      key={lang}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setSelectedLanguage(lang)
+                        setMoreOptionsOpen(false)
+                        setLanguageDropdownOpen(false)
+                      }}
+                      className={`w-full px-3 py-2 text-left text-sm transition-colors cursor-pointer ${selectedLanguage === lang ? 'bg-white dark:bg-zinc-700 text-slate-900 dark:text-white font-medium' : 'text-slate-600 dark:text-zinc-300 hover:bg-white dark:hover:bg-zinc-700'}`}
+                    >
+                      {lang}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <Link
+                href="/settings"
+                onClick={() => setMoreOptionsOpen(false)}
+                className="mt-1 flex items-center gap-2.5 px-3 py-2.5 rounded-lg hover:bg-slate-50 dark:hover:bg-zinc-800 text-sm font-medium text-slate-700 dark:text-zinc-200 transition-colors sm:hidden"
+              >
+                <Settings className="w-4 h-4 text-slate-500" />
+                Settings
+              </Link>
+            </div>
           </div>
         </>
       )}
@@ -211,7 +239,7 @@ export default function Home() {
           onToggleCollapse={() => setLeftSidebarCollapsed(!leftSidebarCollapsed)}
         />
 
-        <div className="flex-1 flex flex-col overflow-hidden">
+        <main id="main-content" className="flex-1 flex flex-col overflow-hidden" tabIndex={-1}>
           <VerseDisplay
             verse={selectedVerse}
             isLoading={isLoading}
@@ -221,7 +249,7 @@ export default function Home() {
             canGoPrevious={canGoPrevious}
             selectedLanguage={selectedLanguage}
           />
-        </div>
+        </main>
 
         <VerseSidebar
           currentVerse={selectedVerse ? { reference: selectedVerse.reference, text: selectedVerse.text } : null}
