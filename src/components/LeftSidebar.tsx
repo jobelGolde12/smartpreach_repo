@@ -32,6 +32,7 @@ export default function LeftSidebar({
   onBottomTabChange,
 }: LeftSidebarProps) {
   const [currentView, setCurrentView] = useState<SidebarView>('menu')
+  const [navViewState, setNavViewState] = useState<'books' | 'chapters' | 'verses'>('books')
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -78,7 +79,7 @@ export default function LeftSidebar({
                   <Layout className="w-3.5 h-3.5 text-slate-500" />
                   Menu
                 </span>
-              ) : onToggleCollapse && currentView === 'bible-navigator' ? (
+              ) : onToggleCollapse && currentView === 'bible-navigator' && navViewState === 'books' ? (
                 <button
                   onClick={handleBack}
                   className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
@@ -139,7 +140,7 @@ export default function LeftSidebar({
               </div>
             )}
 
-            {currentView === 'bible-navigator' && <BibleNavigatorContent onSelectVerse={onSelectVerse} isCollapsed={isCollapsed} />}
+            {currentView === 'bible-navigator' && <BibleNavigatorContent onSelectVerse={onSelectVerse} isCollapsed={isCollapsed} onViewStateChange={(state) => setNavViewState(state as 'books' | 'chapters' | 'verses')} />}
 
             {currentView === 'notes' && (
               <div className="flex-1 flex items-center justify-center p-6 text-center">

@@ -5,7 +5,7 @@ import { BIBLE_BOOKS, BibleBook } from '@/lib/bibleData'
 import { BibleVerse } from '@/lib/bibleApi'
 import { BookOpen, ChevronRight, Loader2, Search } from 'lucide-react'
 
-type ViewState = 'books' | 'chapters' | 'verses'
+type ViewState = 'books' | 'chapters' | 'verses' | 'menu'
 
 interface BibleNavigatorContentProps {
   onSelectVerse: (verse: BibleVerse) => void
@@ -15,6 +15,7 @@ interface BibleNavigatorContentProps {
 
 export default function BibleNavigatorContent({
   onSelectVerse,
+  onViewStateChange,
 }: BibleNavigatorContentProps) {
   const [viewState, setViewState] = useState<ViewState>('books')
   const [selectedBook, setSelectedBook] = useState<BibleBook | null>(null)
@@ -70,7 +71,9 @@ export default function BibleNavigatorContent({
       setSelectedBook(null)
       setSelectedChapter(null)
       onViewStateChange?.('books')
-    }
+     } else if (viewState === 'books') {
+       onViewStateChange?.('menu')
+     }
   }
 
   return (

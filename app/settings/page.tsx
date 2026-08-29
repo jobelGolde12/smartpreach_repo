@@ -1,10 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { ArrowLeft, Palette, Bell, Shield, User, Type, Volume2 } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useTheme } from '@/components/ThemeProvider'
+import { usePreferences } from '@/components/PreferencesProvider'
 import MobileBottomNavigation from '@/components/MobileBottomNavigation'
 
 type SettingsSection = 'appearance' | 'audio' | 'notifications' | 'privacy' | 'account'
@@ -12,12 +13,17 @@ type Theme = 'light' | 'dark' | 'system'
 
 export default function Settings() {
   const router = useRouter()
+  const { preferences, setPreferences } = usePreferences()
   const [activeSection, setActiveSection] = useState<SettingsSection>('appearance')
-  const [fontSize, setFontSize] = useState('medium')
+  const [fontSize, setFontSize] = useState(preferences.fontSize)
   const [volume, setVolume] = useState(75)
   const [notifications, setNotifications] = useState(true)
   const [emailNotifications, setEmailNotifications] = useState(false)
   const { theme, setTheme } = useTheme()
+
+  useEffect(() => {
+    setFontSize(preferences.fontSize)
+  }, [preferences.fontSize])
 
   if (theme === undefined) return null
 
@@ -46,7 +52,10 @@ export default function Settings() {
                 {['small', 'medium', 'large'].map((size) => (
                   <button
                     key={size}
-                    onClick={() => setFontSize(size)}
+                    onClick={() => {
+                      setFontSize(size)
+                      setPreferences({ fontSize: size })
+                    }}
                     className={`h-10 rounded-lg text-sm font-medium border transition-colors cursor-pointer ${fontSize === size ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white' : 'bg-white dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-700'}`}
                   >
                     {size.charAt(0).toUpperCase() + size.slice(1)}

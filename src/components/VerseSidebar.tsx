@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight, Sparkles, Loader2, X } from 'lucide-react'
 import { BibleVerse } from '@/lib/bibleApi'
-import { getRecentVerses } from '@/lib/serverActions'
+import { getRecentVerses, getFavorites } from '@/lib/serverActions'
 
 interface AiSuggestion {
   reference: string
@@ -38,6 +38,9 @@ export default function VerseSidebar({
 const [recentVerses, setRecentVerses] = useState<BibleVerse[]>([])
 const [loadingRecent, setLoadingRecent] = useState(false)
 const [errorRecent, setErrorRecent] = useState<string | null>(null)
+const [favorites, setFavorites] = useState<BibleVerse[]>([])
+const [loadingFavorites, setLoadingFavorites] = useState(false)
+const [errorFavorites, setErrorFavorites] = useState<string | null>(null)
 
   useEffect(() => {
     if (currentVerse?.reference && currentVerse?.text) fetchSuggestions()
@@ -49,7 +52,14 @@ useEffect(() => {
     setErrorRecent(null)
     try {
       const data = await getRecentVerses()
-      setRecentVerses(data)
+      setRecentVerses(data.map((v) => ({
+        book_name: v.book,
+        book_id: v.book,
+        chapter: v.chapter,
+        verse: v.verse,
+        text: v.text,
+        reference: v.reference,
+      })))
     } catch (err) {
       setErrorRecent('Failed to load recent verses')
     } finally {
@@ -57,7 +67,30 @@ useEffect(() => {
     }
   }
   fetchRecent()
-}, [])
+  }, [])
+
+  useEffect(() => {
+    const fetchFavorites = async () => {
+      setLoadingFavorites(true)
+      setErrorFavorites(null)
+      try {
+        const data = await getFavorites()
+        setFavorites(data.map((v) => ({
+          book_name: v.book,
+          book_id: v.book,
+          chapter: v.chapter,
+          verse: v.verse,
+          text: v.text,
+          reference: v.reference,
+        })))
+      } catch (err) {
+        setErrorFavorites('Failed to load favorites')
+      } finally {
+        setLoadingFavorites(false)
+      }
+    }
+    fetchFavorites()
+  }, [])
 
   const fetchSuggestions = async () => {
     if (!currentVerse?.reference || !currentVerse?.text) return
@@ -134,6 +167,35 @@ useEffect(() => {
 
         {!isCollapsed ? (
           <div className="flex-1 overflow-y-auto custom-scrollbar p-3">
+            {/* Favorites Section */}
+            <div className="space-y-2 mt-4">
+              <p className="text-[11px] font-semibold tracking-widest uppercase text-slate-500 dark:text-zinc-400 px-1 mb-1">Favorites</p>
+              {loadingFavorites && (
+                <div className="flex items-center justify-center py-2">
+                  <Loader2 className="w-4 h-4 animate-spin text-slate-400" />
+                </div>
+              )}
+              {!loadingFavorites && errorFavorites && (
+                <p className="text-xs text-red-500 px-1">{errorFavorites}</p>
+              )}
+              {!loadingFavorites && !errorFavorites && favorites.length === 0 && (
+                <p className="text-xs text-slate-400 px-1">No favorites yet</p>
+              )}
+              {!loadingFavorites && favorites.length > 0 && (
+                <ul className="space-y-1">
+                  {favorites.map((verse) => (
+                    <li
+                      key={verse.reference}
+                      onClick={() => onSelectVerse?.(verse)}
+                      className="cursor-pointer py-1 hover:bg-slate-50 dark:hover:bg-zinc-800 rounded px-1"
+                    >
+                      <span className="block truncate text-xs text-slate-700 dark:text-zinc-300">{verse.reference}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
             {/* Recent Verses Section */}
             <div className="space-y-2">
               <p className="text-[11px] font-semibold tracking-widest uppercase text-slate-500 dark:text-zinc-400 px-1 mb-1">Recent Verses</p>

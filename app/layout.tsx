@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import PreferencesProvider from "@/components/PreferencesProvider";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -133,7 +134,7 @@ export default function RootLayout({
         >
           Skip to content
         </a>
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider><PreferencesProvider>{children}</PreferencesProvider></ThemeProvider>
       </body>
     </html>
   );

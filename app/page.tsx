@@ -34,6 +34,21 @@ export default function Home() {
   const [rightSidebarOpen, setRightSidebarOpen] = useState(false)
   const [leftSidebarCollapsed, setLeftSidebarCollapsed] = useState(false)
   const [rightSidebarCollapsed, setRightSidebarCollapsed] = useState(false)
+
+  useEffect(() => {
+    const onResize = () => {
+      if (window.innerWidth >= 1024) {
+        setLeftSidebarOpen(true)
+        setRightSidebarOpen(true)
+      } else {
+        setLeftSidebarOpen(false)
+        setRightSidebarOpen(false)
+      }
+    }
+    onResize()
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
   const [verseContext, setVerseContext] = useState<{ book: string; chapter: number; verse: number } | null>(null)
   const [moreOptionsOpen, setMoreOptionsOpen] = useState(false)
   const [languageDropdownOpen, setLanguageDropdownOpen] = useState(false)

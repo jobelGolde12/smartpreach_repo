@@ -10,12 +10,25 @@ interface SearchBarProps {
 
 export default function SearchBar({ onSearch, isLoading }: SearchBarProps) {
   const [query, setQuery] = useState('')
+  const [debounceTimer, setDebounceTimer] = useState<NodeJS.Timeout | null>(null)
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (query.trim()) {
       onSearch(query)
     }
+  }
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value
+    setQuery(value)
+    if (debounceTimer) clearTimeout(debounceTimer)
+    const timer = setTimeout(() => {
+      if (value.trim()) {
+        onSearch(value)
+      }
+    }, 300)
+    setDebounceTimer(timer)
   }
 
   return (
@@ -27,7 +40,7 @@ export default function SearchBar({ onSearch, isLoading }: SearchBarProps) {
             id="verse-search"
             type="text"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={handleChange}
             placeholder="Search — John 3:16 or grace"
             className="w-full h-9 pl-9 pr-8 text-[13px] sm:text-[13.5px] bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-lg outline-none placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:border-slate-300 dark:focus:border-zinc-600 focus:ring-4 focus:ring-slate-100 dark:focus:ring-zinc-800 transition-all"
             disabled={isLoading}

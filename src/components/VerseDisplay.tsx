@@ -3,7 +3,8 @@
 import { BibleVerse } from '@/lib/bibleApi'
 import { useState, useEffect } from 'react'
 import { BookOpen, Maximize2, Minimize2, ChevronLeft, ChevronRight, Loader2, Heart } from 'lucide-react'
-import { addToFavorites, removeFromFavorites, getFavorites } from '@/lib/serverActions'
+import { addToFavorites, removeFromFavorites, getFavorites, findVerseIdByReference } from '@/lib/serverActions'
+import { usePreferences } from './PreferencesProvider'
 
 interface VerseDisplayProps {
   verse: BibleVerse | null
@@ -22,19 +23,16 @@ export default function VerseDisplay({
   onPreviousVerse,
   canGoNext = false,
   canGoPrevious = false,
-  selectedLanguage = 'King James Version',
+  selectedLanguage = 'English',
 }: VerseDisplayProps) {
+  const { preferences } = usePreferences()
   const [isModal, setIsModal] = useState(false)
   const [isNavigating, setIsNavigating] = useState(false)
   const [translatedText, setTranslatedText] = useState<string>('')
   const [isTranslating, setIsTranslating] = useState(false)
   const [textVisible, setTextVisible] = useState(true)
-
-const [isFavorited, setIsFavorited] = useState(false);
-
-
-
-  const [isFavorited, setIsFavorited] = useState(false);
+  const [isFavorited, setIsFavorited] = useState(false)
+  const [favoriteLoading, setFavoriteLoading] = useState(false)
 
   const translateText = async (text: string, targetLanguage: string) => {
     if (targetLanguage === 'English') return text
@@ -75,13 +73,16 @@ const [isFavorited, setIsFavorited] = useState(false);
   const displayText = translatedText || verse?.text || ''
   const isLongText = displayText.length > 520
 
+  const fontMod = preferences.fontSize === 'large' ? 1.2 : preferences.fontSize === 'small' ? 0.85 : 1
+  const scaleSize = (base: number) => Math.round(base * fontMod)
+
   const getFontSizeClass = () => {
     const len = displayText.length
-    if (len > 800) return 'text-[14px] sm:text-[15px] md:text-[17px] leading-relaxed'
-    if (len > 550) return 'text-[15px] sm:text-[16px] md:text-[19px] leading-relaxed'
-    if (len > 350) return 'text-[17px] sm:text-[18px] md:text-[22px] leading-relaxed'
-    if (len > 200) return 'text-[19px] sm:text-[20px] md:text-[26px] leading-[1.45]'
-    return 'text-[20px] sm:text-[22px] md:text-[30px] leading-[1.4]'
+    if (len > 800) return `text-[${scaleSize(14)}px] sm:text-[${scaleSize(15)}px] md:text-[${scaleSize(17)}px] leading-relaxed`
+    if (len > 550) return `text-[${scaleSize(15)}px] sm:text-[${scaleSize(16)}px] md:text-[${scaleSize(19)}px] leading-relaxed`
+    if (len > 350) return `text-[${scaleSize(17)}px] sm:text-[${scaleSize(18)}px] md:text-[${scaleSize(22)}px] leading-relaxed`
+    if (len > 200) return `text-[${scaleSize(19)}px] sm:text-[${scaleSize(20)}px] md:text-[${scaleSize(26)}px] leading-[1.45]`
+    return `text-[${scaleSize(20)}px] sm:text-[${scaleSize(22)}px] md:text-[${scaleSize(30)}px] leading-[1.4]`
   }
 
   const getModalFontSizeClass = () => {
@@ -92,7 +93,52 @@ const [isFavorited, setIsFavorited] = useState(false);
     return 'text-[22px] sm:text-2xl md:text-3xl lg:text-4xl leading-[1.4]'
   }
 
+  useEffect(() => {
+    // Check favorite status when verse changes
+    const checkFavorite = async () => {
+      if (!verse) {
+        setIsFavorited(false)
+        return
+      }
+      try {
+        const favorites = await getFavorites()
+        setIsFavorited(favorites.some((f) => f.reference === verse.reference))
+      } catch {
+        setIsFavorited(false)
+      }
+    }
+    checkFavorite()
+  }, [verse])
+
   const toggleModal = () => setIsModal((prev) => !prev)
+
+  const toggleFavorite = async () => {
+    if (!verse) return
+    setFavoriteLoading(true)
+    try {
+      const favorites = await getFavorites()
+      const isFav = favorites.some((f) => f.reference === verse.reference)
+      const verseId = await findVerseIdByReference(verse.reference)
+      if (!verseId) {
+        // If verse isn't in DB yet, save it first so we have an id
+        // Note: saveVerse is server-side; we rely on the DB lookup
+        // If no id found, we can't add favorite cleanly
+        setIsFavorited(false)
+        return
+      }
+      if (isFav) {
+        await removeFromFavorites(verseId)
+        setIsFavorited(false)
+      } else {
+        await addToFavorites(verseId)
+        setIsFavorited(true)
+      }
+    } catch (e) {
+      console.error('Favorite toggle failed:', e)
+    } finally {
+      setFavoriteLoading(false)
+    }
+  }
 
   const handlePreviousVerse = () => {
     if (canGoPrevious && onPreviousVerse) {
@@ -214,6 +260,15 @@ const [isFavorited, setIsFavorited] = useState(false);
       </button>
 
       <div className="flex items-center gap-2 text-xs">
+        <button
+          onClick={toggleFavorite}
+          disabled={favoriteLoading || !verse}
+          className={`inline-flex items-center justify-center w-7 h-7 rounded-full border transition-colors cursor-pointer ${isFavorited ? 'bg-rose-50 dark:bg-rose-900/30 border-rose-200 dark:border-rose-800 text-rose-500' : 'bg-slate-50 dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 text-slate-400 hover:text-rose-400 dark:text-zinc-400 dark:hover:text-rose-400'}`}
+          aria-label={isFavorited ? 'Remove from favorites' : 'Add to favorites'}
+          title={isFavorited ? 'Remove from favorites' : 'Add to favorites'}
+        >
+          <Heart className={`w-3.5 h-3.5 ${isFavorited ? 'fill-rose-500' : ''}`} />
+        </button>
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300">
           {isTranslating ? (
             <>

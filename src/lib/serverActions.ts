@@ -1,16 +1,9 @@
 'use server'
 
-import { initializeDatabase } from './turso'
+import { initializeDatabase, getTursoClient } from './turso'
 
 // Ensure database is initialized before any operations
 initializeDatabase()
-
-import { initializeDatabase } from './turso'
-
-// Ensure database is initialized before any operations
-initializeDatabase()
-
-import { getTursoClient } from './turso'
 
 export interface Verse {
   id: number
@@ -106,6 +99,24 @@ export async function getFavorites(): Promise<Verse[]> {
   } catch (error) {
     console.error('Error fetching favorites:', error)
     return []
+  }
+}
+
+export async function findVerseIdByReference(reference: string): Promise<number | null> {
+  try {
+    const turso = getTursoClient()
+    if (!turso) return null
+    const result = await turso.execute({
+      sql: `SELECT id FROM verses WHERE reference = ?`,
+      args: [reference],
+    })
+    if (result.rows.length > 0) {
+      return result.rows[0].id as number
+    }
+    return null
+  } catch (error) {
+    console.error('Error finding verse id:', error)
+    return null
   }
 }
 
