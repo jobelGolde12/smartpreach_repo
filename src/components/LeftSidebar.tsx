@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { BibleVerse } from '@/lib/bibleApi'
 import { ChevronLeft, ChevronRight, X, BookOpen, Layout, Settings, FileText } from 'lucide-react'
 import BibleNavigatorContent from './BibleNavigatorContent'
@@ -12,6 +12,8 @@ interface LeftSidebarProps {
   onCloseMobile?: () => void
   isCollapsed?: boolean
   onToggleCollapse?: () => void
+  forcedView?: SidebarView | null
+  onViewChange?: (v: SidebarView) => void
 }
 
 type SidebarView = 'menu' | 'bible-navigator' | 'notes' | 'settings'
@@ -22,8 +24,15 @@ export default function LeftSidebar({
   onCloseMobile,
   isCollapsed = false,
   onToggleCollapse,
+  forcedView,
+  onViewChange,
 }: LeftSidebarProps) {
   const [currentView, setCurrentView] = useState<SidebarView>('menu')
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (forcedView) setCurrentView(forcedView)
+  }, [forcedView])
 
   const menuItems = [
     { id: 'bible-navigator' as SidebarView, label: 'Bible Navigator', icon: BookOpen, desc: 'Browse books & chapters' },
@@ -32,7 +41,15 @@ export default function LeftSidebar({
   ]
 
   const handleMenuClick = (viewId: SidebarView) => {
-    setCurrentView((prev) => (prev === viewId ? 'menu' : viewId))
+    setCurrentView((prev) => {
+      const next = prev === viewId ? 'menu' : viewId
+      onViewChange?.(next)
+      return next
+    })
+  }
+  const handleBack = () => {
+    setCurrentView('menu')
+    onViewChange?.('menu')
   }
 
   return (
@@ -41,12 +58,12 @@ export default function LeftSidebar({
 
       <aside
         className={`
-          ${isCollapsed ? 'w-14' : 'w-[320px]'}
+          ${isCollapsed ? 'w-14' : 'w-[85vw] max-w-[320px] md:w-[320px]'}
           bg-white dark:bg-zinc-900 border-r border-slate-200 dark:border-zinc-800
           flex flex-col shrink-0 transition-all duration-200
-          md:translate-x-0 fixed inset-y-0 left-0 z-40 md:static
+          md:translate-x-0 fixed inset-y-0 left-0 z-50 md:z-40 md:static
           ${isMobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
-          h-full
+          h-full pb-[88px] md:pb-0
         `}
       >
         <div className="h-12 px-3 flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 shrink-0">
@@ -59,7 +76,7 @@ export default function LeftSidebar({
                 </span>
               ) : (
                 <button
-                  onClick={() => setCurrentView('menu')}
+                  onClick={handleBack}
                   className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
                 >
                   <ChevronRight className="w-3.5 h-3.5 rotate-180" />

@@ -70,19 +70,19 @@ export default function VerseDisplay({
 
   const getFontSizeClass = () => {
     const len = displayText.length
-    if (len > 800) return 'text-[15px] md:text-[17px] leading-relaxed'
-    if (len > 550) return 'text-[16px] md:text-[19px] leading-relaxed'
-    if (len > 350) return 'text-[18px] md:text-[22px] leading-relaxed'
-    if (len > 200) return 'text-[20px] md:text-[26px] leading-[1.45]'
-    return 'text-[22px] md:text-[30px] leading-[1.4]'
+    if (len > 800) return 'text-[14px] sm:text-[15px] md:text-[17px] leading-relaxed'
+    if (len > 550) return 'text-[15px] sm:text-[16px] md:text-[19px] leading-relaxed'
+    if (len > 350) return 'text-[17px] sm:text-[18px] md:text-[22px] leading-relaxed'
+    if (len > 200) return 'text-[19px] sm:text-[20px] md:text-[26px] leading-[1.45]'
+    return 'text-[20px] sm:text-[22px] md:text-[30px] leading-[1.4]'
   }
 
   const getModalFontSizeClass = () => {
     const len = displayText.length
-    if (len > 800) return 'text-[17px] md:text-xl lg:text-2xl leading-relaxed'
-    if (len > 550) return 'text-lg md:text-2xl lg:text-[28px] leading-relaxed'
-    if (len > 350) return 'text-xl md:text-[28px] lg:text-[32px] leading-[1.45]'
-    return 'text-2xl md:text-3xl lg:text-4xl leading-[1.4]'
+    if (len > 800) return 'text-[15px] sm:text-[17px] md:text-xl lg:text-2xl leading-relaxed'
+    if (len > 550) return 'text-[17px] sm:text-lg md:text-2xl lg:text-[28px] leading-relaxed'
+    if (len > 350) return 'text-[19px] sm:text-xl md:text-[28px] lg:text-[32px] leading-[1.45]'
+    return 'text-[22px] sm:text-2xl md:text-3xl lg:text-4xl leading-[1.4]'
   }
 
   const toggleModal = () => setIsModal((prev) => !prev)
@@ -261,7 +261,7 @@ export default function VerseDisplay({
             </div>
             <div className="relative w-full">
               <blockquote
-                className={`font-serif text-slate-900 dark:text-zinc-100 max-w-4xl mx-auto transition-all duration-200 ${getModalFontSizeClass()} ${textVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1'}`}
+                className={`font-serif text-slate-900 dark:text-zinc-100 max-w-4xl mx-auto transition-all duration-200 break-words [overflow-wrap:anywhere] ${getModalFontSizeClass()} ${textVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1'}`}
               >
                 &ldquo;{displayText}&rdquo;
               </blockquote>
@@ -318,7 +318,7 @@ export default function VerseDisplay({
 
           <div className="relative w-full">
             <blockquote
-              className={`font-serif text-slate-900 dark:text-zinc-100 transition-all duration-200 ${getFontSizeClass()} ${textVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1'} ${isLongText ? 'max-h-[42vh] overflow-y-auto custom-scrollbar pr-1 text-left sm:text-center' : ''}`}
+              className={`font-serif text-slate-900 dark:text-zinc-100 transition-all duration-200 break-words [overflow-wrap:anywhere] ${getFontSizeClass()} ${textVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1'} ${isLongText ? 'max-h-[42vh] overflow-y-auto custom-scrollbar pr-1 text-left sm:text-center' : ''}`}
             >
               <span className="text-slate-300 dark:text-zinc-600 font-serif mr-1">“</span>
               {displayText}

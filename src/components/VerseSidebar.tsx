@@ -66,13 +66,13 @@ export default function VerseSidebar({
 
       <aside
         className={`
-          ${isCollapsed ? 'w-14' : 'w-[340px]'}
+          ${isCollapsed ? 'w-14' : 'w-[85vw] max-w-[340px] md:w-[340px]'}
           bg-white dark:bg-zinc-900 border-l border-slate-200 dark:border-zinc-800
           flex flex-col shrink-0
           transition-all duration-200
-          md:translate-x-0 fixed inset-y-0 right-0 z-40 md:static
+          md:translate-x-0 fixed inset-y-0 right-0 z-50 md:z-40 md:static
           ${isMobileOpen ? 'translate-x-0' : 'translate-x-full md:translate-x-0'}
-          h-full
+          h-full pb-[88px] md:pb-0
         `}
       >
         <div className="h-12 px-3 flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 shrink-0">

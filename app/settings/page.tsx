@@ -3,12 +3,15 @@
 import { useState } from 'react'
 import { ArrowLeft, Palette, Bell, Shield, User, Type, Volume2 } from 'lucide-react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useTheme } from '@/components/ThemeProvider'
+import MobileBottomNavigation from '@/components/MobileBottomNavigation'
 
 type SettingsSection = 'appearance' | 'audio' | 'notifications' | 'privacy' | 'account'
 type Theme = 'light' | 'dark' | 'system'
 
 export default function Settings() {
+  const router = useRouter()
   const [activeSection, setActiveSection] = useState<SettingsSection>('appearance')
   const [fontSize, setFontSize] = useState('medium')
   const [volume, setVolume] = useState(75)
@@ -170,16 +173,16 @@ export default function Settings() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#0a0a0f]">
-      <header className="h-14 bg-white dark:bg-zinc-900 border-b border-slate-200 dark:border-zinc-800 px-4 flex items-center justify-between sticky top-0 z-10">
-        <Link href="/" className="w-9 h-9 inline-flex items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-400 transition-colors cursor-pointer" aria-label="Back">
+    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#0a0a0f] flex flex-col">
+      <header className="h-14 bg-white dark:bg-zinc-900 border-b border-slate-200 dark:border-zinc-800 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-10 shrink-0">
+        <Link href="/" className="w-9 h-9 inline-flex items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-400 transition-colors cursor-pointer shrink-0" aria-label="Back to home">
           <ArrowLeft className="w-4 h-4" />
         </Link>
-        <h1 className="text-sm font-semibold tracking-tight text-slate-900 dark:text-white">Settings</h1>
-        <div className="w-9" />
+        <h1 className="text-sm font-semibold tracking-tight text-slate-900 dark:text-white truncate px-2">Settings</h1>
+        <div className="w-9 shrink-0" />
       </header>
 
-      <div className="flex max-w-6xl mx-auto">
+      <div className="flex-1 flex max-w-6xl mx-auto w-full min-w-0">
         <aside className="w-[200px] shrink-0 p-4 hidden lg:block">
           <nav className="bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800 p-2 sticky top-[72px]">
             <ul className="space-y-1">
@@ -189,8 +192,8 @@ export default function Settings() {
                     onClick={() => setActiveSection(item.id)}
                     className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${activeSection === item.id ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900' : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-50 dark:hover:bg-zinc-800 hover:text-slate-900 dark:hover:text-white'}`}
                   >
-                    <item.icon className="w-4 h-4" />
-                    {item.label}
+                    <item.icon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
                   </button>
                 </li>
               ))}
@@ -198,13 +201,15 @@ export default function Settings() {
           </nav>
         </aside>
 
-        <main className="flex-1 p-4 sm:p-6">
-          <div className="max-w-[640px]">
+        <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 pb-[96px] lg:pb-6 overflow-x-hidden">
+          <div className="max-w-[640px] mx-auto w-full">
             <div className="lg:hidden mb-4">
+              <label htmlFor="settings-section" className="sr-only">Settings section</label>
               <select
+                id="settings-section"
                 value={activeSection}
                 onChange={(e) => setActiveSection(e.target.value as SettingsSection)}
-                className="w-full h-10 px-3 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-lg text-sm font-medium text-slate-900 dark:text-white outline-none focus:border-slate-300 dark:focus:border-zinc-600"
+                className="w-full h-11 px-3 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl text-sm font-medium text-slate-900 dark:text-white outline-none focus:border-slate-300 dark:focus:border-zinc-600"
               >
                 {sidebarItems.map((item) => (
                   <option key={item.id} value={item.id}>
@@ -216,6 +221,17 @@ export default function Settings() {
             {renderContent()}
           </div>
         </main>
+      </div>
+
+      {/* Bottom nav for mobile - consistent with main page */}
+      <div className="lg:hidden">
+        <MobileBottomNavigation
+          activeTab="settings"
+          onTabChange={(tab) => {
+            if (tab === 'home' || tab === 'bible' || tab === 'search' || tab === 'related') router.push('/')
+          }}
+          onSearchFocus={() => router.push('/')}
+        />
       </div>
     </div>
   )

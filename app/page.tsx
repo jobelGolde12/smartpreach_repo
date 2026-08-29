@@ -6,8 +6,9 @@ import SearchBar from '@/components/SearchBar'
 import VerseDisplay from '@/components/VerseDisplay'
 import VerseSidebar from '@/components/VerseSidebar'
 import LeftSidebar from '@/components/LeftSidebar'
+import MobileBottomNavigation from '@/components/MobileBottomNavigation'
 import { BibleVerse } from '@/lib/bibleApi'
-import { Menu, X, BookOpen, Settings, Languages } from 'lucide-react'
+import { BookOpen, Settings, Languages } from 'lucide-react'
 
 function NineDotsIcon({ className }: { className?: string }) {
   return (
@@ -37,15 +38,22 @@ export default function Home() {
   const [moreOptionsOpen, setMoreOptionsOpen] = useState(false)
   const [languageDropdownOpen, setLanguageDropdownOpen] = useState(false)
   const [selectedLanguage, setSelectedLanguage] = useState('English')
+  const [activeBottomTab, setActiveBottomTab] = useState<'home' | 'bible' | 'search' | 'related' | 'settings'>('home')
+  const [leftForcedView, setLeftForcedView] = useState<'menu' | 'bible-navigator' | 'notes' | 'settings' | null>(null)
 
   const handleVerseSelect = useCallback(async (verse: BibleVerse) => {
-    console.log('handleVerseSelect called with:', verse)
     setSelectedVerse(verse)
     setVerseContext({
       book: verse.book_name,
       chapter: verse.chapter,
       verse: verse.verse,
     })
+    // On mobile, close drawers and return to Home tab after selection
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      setLeftSidebarOpen(false)
+      setRightSidebarOpen(false)
+      setActiveBottomTab('home')
+    }
 
     try {
       await fetch('/api/verses', {
@@ -130,34 +138,48 @@ export default function Home() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 
+  const handleBottomTab = (tab: typeof activeBottomTab) => {
+    setActiveBottomTab(tab)
+    if (tab === 'home') {
+      setLeftSidebarOpen(false)
+      setRightSidebarOpen(false)
+      setLeftForcedView(null)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } else if (tab === 'bible') {
+      setLeftForcedView('bible-navigator')
+      setLeftSidebarOpen(true)
+      setRightSidebarOpen(false)
+    } else if (tab === 'search') {
+      setLeftSidebarOpen(false)
+      setRightSidebarOpen(false)
+      setTimeout(() => document.getElementById('verse-search')?.focus(), 50)
+    } else if (tab === 'related') {
+      setRightSidebarOpen(true)
+      setLeftSidebarOpen(false)
+    }
+  }
+
   return (
-    <div className="h-screen flex flex-col bg-[#f8fafc] dark:bg-[#0a0a0f]">
-      <header role="banner" className="h-14 shrink-0 bg-white dark:bg-zinc-900 border-b border-slate-200 dark:border-zinc-800 px-3 sm:px-4 flex items-center justify-between gap-3 relative z-40">
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            onClick={() => setLeftSidebarOpen(!leftSidebarOpen)}
-            className="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 transition-colors cursor-pointer"
-            aria-label="Toggle navigation"
-            aria-expanded={leftSidebarOpen}
-          >
-            {leftSidebarOpen ? <X className="w-4.5 h-4.5" /> : <Menu className="w-4.5 h-4.5" />}
-          </button>
-          <div className="hidden sm:flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-slate-900 dark:bg-white flex items-center justify-center">
+    <div className="h-screen flex flex-col bg-[#f8fafc] dark:bg-[#0a0a0f] overflow-hidden">
+      <header role="banner" className="h-14 md:h-14 shrink-0 bg-white dark:bg-zinc-900 border-b border-slate-200 dark:border-zinc-800 px-4 sm:px-6 flex items-center justify-between gap-2 md:gap-3 relative z-40">
+        <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-slate-900 dark:bg-white flex items-center justify-center shrink-0">
               <BookOpen className="w-4 h-4 text-white dark:text-slate-900" />
             </div>
-            <span className="text-sm font-semibold tracking-tight text-slate-900 dark:text-white">SmartPreach</span>
+            <span className="text-sm font-semibold tracking-tight text-slate-900 dark:text-white hidden sm:inline">SmartPreach</span>
+            <span className="text-sm font-semibold tracking-tight text-slate-900 dark:text-white sm:hidden">SP</span>
           </div>
         </div>
 
-        <div className="flex-1 flex justify-center max-w-[560px] mx-auto px-1 sm:px-4">
+        <div className="flex-1 flex justify-center max-w-[560px] mx-auto px-2 md:px-4">
           <SearchBar onSearch={handleSearch} isLoading={isLoading} />
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
           <Link
             href="/settings"
-            className="hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+            className="hidden md:inline-flex items-center justify-center w-9 h-9 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
             aria-label="Settings"
           >
             <Settings className="w-[18px] h-[18px]" />
@@ -172,14 +194,6 @@ export default function Home() {
               <NineDotsIcon className="w-4 h-4" />
             </button>
           </div>
-          <button
-            onClick={() => setRightSidebarOpen(!rightSidebarOpen)}
-            className="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 transition-colors cursor-pointer"
-            aria-label="Toggle suggestions"
-            aria-expanded={rightSidebarOpen}
-          >
-            {rightSidebarOpen ? <X className="w-4.5 h-4.5" /> : <BookOpen className="w-4.5 h-4.5" />}
-          </button>
         </div>
       </header>
       {moreOptionsOpen && (
@@ -229,17 +243,22 @@ export default function Home() {
         </>
       )}
 
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 flex overflow-hidden min-w-0">
         <LeftSidebar
           onSelectVerse={handleVerseSelect}
           isLoading={isLoading}
           isMobileOpen={leftSidebarOpen}
-          onCloseMobile={() => setLeftSidebarOpen(false)}
+          onCloseMobile={() => {
+            setLeftSidebarOpen(false)
+            setActiveBottomTab('home')
+          }}
           isCollapsed={leftSidebarCollapsed}
           onToggleCollapse={() => setLeftSidebarCollapsed(!leftSidebarCollapsed)}
+          forcedView={leftForcedView}
+          onViewChange={(v) => setLeftForcedView(v as typeof leftForcedView)}
         />
 
-        <main id="main-content" className="flex-1 flex flex-col overflow-hidden" tabIndex={-1}>
+        <main id="main-content" className="flex-1 flex flex-col overflow-hidden min-w-0 pb-[96px] md:pb-0" tabIndex={-1}>
           <VerseDisplay
             verse={selectedVerse}
             isLoading={isLoading}
@@ -263,11 +282,20 @@ export default function Home() {
             }
           }}
           isMobileOpen={rightSidebarOpen}
-          onCloseMobile={() => setRightSidebarOpen(false)}
+          onCloseMobile={() => {
+            setRightSidebarOpen(false)
+            if (activeBottomTab === 'related') setActiveBottomTab('home')
+          }}
           isCollapsed={rightSidebarCollapsed}
           onToggleCollapse={() => setRightSidebarCollapsed(!rightSidebarCollapsed)}
         />
       </div>
+
+      <MobileBottomNavigation
+        activeTab={activeBottomTab}
+        onTabChange={handleBottomTab}
+        onSearchFocus={() => document.getElementById('verse-search')?.focus()}
+      />
     </div>
   )
 }
