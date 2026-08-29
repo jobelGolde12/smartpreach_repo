@@ -48,8 +48,8 @@ export default function Home() {
       chapter: verse.chapter,
       verse: verse.verse,
     })
-    // On mobile, close drawers and return to Home tab after selection
-    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+    // On mobile/tablet, close drawers and return to Home tab after selection (lg is desktop)
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
       setLeftSidebarOpen(false)
       setRightSidebarOpen(false)
       setActiveBottomTab('home')
@@ -160,6 +160,7 @@ export default function Home() {
   }
 
   return (
+    <>
     <div className="h-[100dvh] min-h-screen flex flex-col bg-[#f8fafc] dark:bg-[#0a0a0f] overflow-hidden">
       <header role="banner" className="h-14 shrink-0 bg-white dark:bg-zinc-900 border-b border-slate-200 dark:border-zinc-800 px-4 sm:px-6 flex items-center justify-between gap-2 lg:gap-3 relative z-40">
         <div className="flex items-center gap-2.5 shrink-0">
@@ -256,6 +257,8 @@ export default function Home() {
           onToggleCollapse={() => setLeftSidebarCollapsed(!leftSidebarCollapsed)}
           forcedView={leftForcedView}
           onViewChange={(v) => setLeftForcedView(v as typeof leftForcedView)}
+          activeBottomTab={activeBottomTab}
+          onBottomTabChange={handleBottomTab}
         />
 
         <main id="main-content" className="flex-1 flex flex-col overflow-hidden min-w-0 pb-[96px] lg:pb-0" tabIndex={-1}>
@@ -290,12 +293,12 @@ export default function Home() {
           onToggleCollapse={() => setRightSidebarCollapsed(!rightSidebarCollapsed)}
         />
       </div>
-
-      <MobileBottomNavigation
-        activeTab={activeBottomTab}
-        onTabChange={handleBottomTab}
-        onSearchFocus={() => document.getElementById('verse-search')?.focus()}
-      />
     </div>
+    <MobileBottomNavigation
+      activeTab={activeBottomTab}
+      onTabChange={handleBottomTab}
+      onSearchFocus={() => document.getElementById('verse-search')?.focus()}
+    />
+    </>
   )
 }

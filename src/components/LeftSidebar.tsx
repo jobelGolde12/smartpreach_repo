@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { BibleVerse } from '@/lib/bibleApi'
-import { ChevronLeft, ChevronRight, X, BookOpen, Layout, Settings, FileText } from 'lucide-react'
+import { ChevronLeft, ChevronRight, X, BookOpen, Layout, Settings, FileText, Search, Sparkles, Home } from 'lucide-react'
 import BibleNavigatorContent from './BibleNavigatorContent'
 
 interface LeftSidebarProps {
@@ -14,6 +14,8 @@ interface LeftSidebarProps {
   onToggleCollapse?: () => void
   forcedView?: SidebarView | null
   onViewChange?: (v: SidebarView) => void
+  activeBottomTab?: 'home' | 'bible' | 'search' | 'related' | 'settings'
+  onBottomTabChange?: (tab: 'home' | 'bible' | 'search' | 'related' | 'settings') => void
 }
 
 type SidebarView = 'menu' | 'bible-navigator' | 'notes' | 'settings'
@@ -26,6 +28,8 @@ export default function LeftSidebar({
   onToggleCollapse,
   forcedView,
   onViewChange,
+  activeBottomTab = 'home',
+  onBottomTabChange,
 }: LeftSidebarProps) {
   const [currentView, setCurrentView] = useState<SidebarView>('menu')
 
@@ -167,6 +171,38 @@ export default function LeftSidebar({
               <Layout className="w-4 h-4 text-slate-400" />
             </div>
             <span className="text-[10px] font-semibold tracking-widest uppercase text-slate-400 writing-vertical">Menu</span>
+          </div>
+        )}
+
+        {/* Bottom nav replicated inside sidebar for large screens — very bottom of sidebar */}
+        {!isCollapsed && onBottomTabChange && (
+          <div className="hidden lg:flex flex-col gap-1 p-2 border-t border-slate-100 dark:border-zinc-800 mt-auto bg-white dark:bg-zinc-900">
+            {(
+              [
+                { id: 'home' as const, label: 'Home', icon: Home },
+                { id: 'bible' as const, label: 'Bible', icon: BookOpen },
+                { id: 'search' as const, label: 'Search', icon: Search },
+                { id: 'related' as const, label: 'Study', icon: Sparkles },
+                { id: 'settings' as const, label: 'Settings', icon: Settings },
+              ] as const
+            ).map((item) => {
+              const Icon = item.icon
+              const active = activeBottomTab === item.id
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => onBottomTabChange(item.id)}
+                  className={`flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm font-medium transition-colors text-left cursor-pointer ${
+                    active
+                      ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
+                      : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-50 dark:hover:bg-zinc-800'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span>{item.label}</span>
+                </button>
+              )
+            })}
           </div>
         )}
       </aside>
