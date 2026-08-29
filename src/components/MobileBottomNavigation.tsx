@@ -66,10 +66,10 @@ export default function MobileBottomNavigation({
   return (
     <nav
       aria-label="Primary"
-      className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white dark:bg-zinc-900 border-t border-slate-200 dark:border-zinc-800 supports-[padding:env(safe-area-inset-bottom)]:pb-[env(safe-area-inset-bottom)]"
+      className="lg:hidden fixed bottom-0 left-0 right-0 w-full z-40 bg-white dark:bg-zinc-900 border-t border-slate-200 dark:border-zinc-800 shadow-[0_-1px_8px_rgba(0,0,0,0.06)]"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
-      <div className="flex items-stretch justify-around h-[68px] px-1 max-w-lg mx-auto">
+      <div className="flex items-stretch justify-around h-[68px] px-1 max-w-lg mx-auto w-full">
         {tabs.map((tab) => {
           const Icon = tab.icon
           const isActive =

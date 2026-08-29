@@ -160,8 +160,8 @@ export default function Home() {
   }
 
   return (
-    <div className="h-screen flex flex-col bg-[#f8fafc] dark:bg-[#0a0a0f] overflow-hidden">
-      <header role="banner" className="h-14 md:h-14 shrink-0 bg-white dark:bg-zinc-900 border-b border-slate-200 dark:border-zinc-800 px-4 sm:px-6 flex items-center justify-between gap-2 md:gap-3 relative z-40">
+    <div className="h-[100dvh] min-h-screen flex flex-col bg-[#f8fafc] dark:bg-[#0a0a0f] overflow-hidden">
+      <header role="banner" className="h-14 shrink-0 bg-white dark:bg-zinc-900 border-b border-slate-200 dark:border-zinc-800 px-4 sm:px-6 flex items-center justify-between gap-2 lg:gap-3 relative z-40">
         <div className="flex items-center gap-2.5 shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-slate-900 dark:bg-white flex items-center justify-center shrink-0">
@@ -179,7 +179,7 @@ export default function Home() {
         <div className="flex items-center gap-1 shrink-0">
           <Link
             href="/settings"
-            className="hidden md:inline-flex items-center justify-center w-9 h-9 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+            className="hidden lg:inline-flex items-center justify-center w-9 h-9 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
             aria-label="Settings"
           >
             <Settings className="w-[18px] h-[18px]" />
@@ -258,7 +258,7 @@ export default function Home() {
           onViewChange={(v) => setLeftForcedView(v as typeof leftForcedView)}
         />
 
-        <main id="main-content" className="flex-1 flex flex-col overflow-hidden min-w-0 pb-[96px] md:pb-0" tabIndex={-1}>
+        <main id="main-content" className="flex-1 flex flex-col overflow-hidden min-w-0 pb-[96px] lg:pb-0" tabIndex={-1}>
           <VerseDisplay
             verse={selectedVerse}
             isLoading={isLoading}

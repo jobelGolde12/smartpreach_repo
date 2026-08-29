@@ -62,17 +62,17 @@ export default function VerseSidebar({
 
   return (
     <>
-      {isMobileOpen && <div className="fixed inset-0 bg-slate-900/30 backdrop-blur-[1px] z-30 md:hidden" onClick={onCloseMobile} aria-hidden="true" />}
+      {isMobileOpen && <div className="fixed inset-0 bg-slate-900/30 backdrop-blur-[1px] z-30 lg:hidden" onClick={onCloseMobile} aria-hidden="true" />}
 
       <aside
         className={`
-          ${isCollapsed ? 'w-14' : 'w-[85vw] max-w-[340px] md:w-[340px]'}
+          ${isCollapsed ? 'w-14' : 'w-[85vw] max-w-[340px] lg:w-[340px]'}
           bg-white dark:bg-zinc-900 border-l border-slate-200 dark:border-zinc-800
           flex flex-col shrink-0
           transition-all duration-200
-          md:translate-x-0 fixed inset-y-0 right-0 z-50 md:z-40 md:static
-          ${isMobileOpen ? 'translate-x-0' : 'translate-x-full md:translate-x-0'}
-          h-full pb-[88px] md:pb-0
+          lg:translate-x-0 fixed inset-y-0 right-0 z-50 lg:z-40 lg:static
+          ${isMobileOpen ? 'translate-x-0' : 'translate-x-full lg:translate-x-0'}
+          h-full pb-[88px] lg:pb-0
         `}
       >
         <div className="h-12 px-3 flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 shrink-0">
@@ -94,7 +94,7 @@ export default function VerseSidebar({
                 )}
                 <button
                   onClick={onCloseMobile}
-                  className="md:hidden w-7 h-7 inline-flex items-center justify-center rounded-md hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                  className="lg:hidden w-7 h-7 inline-flex items-center justify-center rounded-md hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
                   aria-label="Close"
                 >
                   <X className="w-4 h-4" />
