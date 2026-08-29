@@ -9,6 +9,7 @@ type ViewState = 'books' | 'chapters' | 'verses'
 
 interface BibleNavigatorContentProps {
   onSelectVerse: (verse: BibleVerse) => void
+  onViewStateChange?: (state: ViewState) => void
   isCollapsed?: boolean
 }
 
@@ -63,10 +64,12 @@ export default function BibleNavigatorContent({
     if (viewState === 'verses') {
       setViewState('chapters')
       setVerses([])
+      onViewStateChange?.('chapters')
     } else if (viewState === 'chapters') {
       setViewState('books')
       setSelectedBook(null)
       setSelectedChapter(null)
+      onViewStateChange?.('books')
     }
   }
 

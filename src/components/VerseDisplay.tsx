@@ -2,7 +2,8 @@
 
 import { BibleVerse } from '@/lib/bibleApi'
 import { useState, useEffect } from 'react'
-import { BookOpen, Maximize2, Minimize2, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
+import { BookOpen, Maximize2, Minimize2, ChevronLeft, ChevronRight, Loader2, Heart } from 'lucide-react'
+import { addToFavorites, removeFromFavorites, getFavorites } from '@/lib/serverActions'
 
 interface VerseDisplayProps {
   verse: BibleVerse | null
@@ -28,6 +29,12 @@ export default function VerseDisplay({
   const [translatedText, setTranslatedText] = useState<string>('')
   const [isTranslating, setIsTranslating] = useState(false)
   const [textVisible, setTextVisible] = useState(true)
+
+const [isFavorited, setIsFavorited] = useState(false);
+
+
+
+  const [isFavorited, setIsFavorited] = useState(false);
 
   const translateText = async (text: string, targetLanguage: string) => {
     if (targetLanguage === 'English') return text

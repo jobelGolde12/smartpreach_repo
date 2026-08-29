@@ -1,35 +1,74 @@
-# TODO - Fix Left TidObDO Fick Bubtr BLcyoutButton Layout
+# EXECUTION PROMPT — SmartPreach Documentation Plan Implementation
 
-## Poobllm
-WheenvigainghBibln N vigaton, tvereiateiTWO bvckgatoto,erabsulaynd:played:
-1.." ack Bc M ou" eftSlLefwSidebas (aowaysnshown`whune`currennVVewe!==!'m=n''`)`)
-2.."B"ck ko Books/Chaptoro"ofrom BiklsNaviga/orConChntp(thow rwhemB`viewStatev!== 'booki'`)ontent (shown when `viewState !== 'books'`)
+## Role
+You are an implementation agent working in the SmartPreach repository. Your job is to **execute the prioritized plan** documented under `documentation/`, implement the work in the codebase, and **keep documentation task status synchronized** so every completed item is visibly marked as done.
 
-## Solutionion
-- Ppsspa plop/lcllbafk frro BibleNavigat rCoBtiblevt LeftSiorbaCneo contebl back by tonsvocibklMey
--uL fhSideban tolys lel "Bk Menu" wheatboos lvl (not chapters/veses)
+## Non-negotiable rules
+1. Read `documentation/` before changing code — especially:
+   - `documentation/README.md`
+   - `documentation/project/overview.md`
+   - `documentation/implementation/implementation-roadmap.md`
+   - `documentation/implementation/implementation-priorities.md`
+   - `documentation/tasks/immediate-tasks.md`
+   - `documentation/tasks/backlog.md`
+   - `documentation/ai-agent/codebase-rules.md`
+   - `documentation/ai-agent/development-workflow.md`
+2. Follow `documentation/ai-agent/implementation-instructions.md` and codebase rules.
+3. **Minimal diffs.** Preserve existing verse search → select → display → fullscreen behavior.
+4. **No secrets.** Never commit real Turso tokens or API keys. Only placeholders in `.env.example`.
+5. Do not delete or gut existing features.
+6. After each completed task (or discrete sub-deliverable), **immediately update documentation** to mark it done (see “Status update protocol” below).
+7. Prefer Phase 1 / Critical & High tasks first (TASK-001 → TASK-005), then medium tasks if time allows.
+8. Run available checks when possible: `npm install`, `npm run lint`, `npm run build`. Record failures in docs if they cannot be fixed in-scope.
 
-## Tsks
-## x]T1.sMoifyBilNavigaorConnttaccp`oViewSeChage` callback
-- [x]x2. UpdatdiLyftSedabar tovadi statg for tracktnoCBobletNnvtgator v ew levcl- [x] 2. Update LeftSidebar to add state for tracking Bible Navigator view level
-- [x] 3.[x] 3. Imp ehetcaltbhckTmsth niimatiosynclviwtaebetwn copon
-- [x] 4Tetenvgto flow
+---
 
-## CanggsdMd
-1. **BibleNavigatorContent.tsx**:
-   - Added `onViewStateChange?: (isAtBooksLevel: boolean) => void` prop
-   - Added `updateViewState` function that notifies parent when view state changes
-   - Updated `handleBookSelect`, `handleChapterSelect`, and `handleBack` to use `updateViewState`
+## Status update protocol (REQUIRED)
 
-2. **LeftSidebar.tsx**:
-   - Added `isBibleNavigatorAtBooksLevel` state
-   - Added `handleBibleNavigatorViewStateChange` callback
-   - Updated back button condition to check `isBibleNavigatorAtBooksLevel`
-   - Passed `onViewStateChange` prop to `BibleNavigatorContent`
+Whenever you complete work, update docs so progress is unambiguous:
 
-## Result
-- When Bible Navigator shows books list: LeftSidebar shows "Back to Menu"
-- When Bible Navigator shows chapters or verses: BibleNavigatorContent handles its own "Back to Books/Chapters" button, and LeftSidebar does NOT show "Back to Menu"
-- This eliminates the duplicate back button issue
+### A. Task backlog (`documentation/tasks/backlog.md`)
+For each finished task:
+- Set `## Status` from `Not Started` → **`Completed`**
+- Check every acceptance criterion:
+  - Change `- [ ]` → **`- [x]`**
+- Optionally add a short line under the task:
+  - `**Completed on:** YYYY-MM-DD`
+  - `**Files changed:** path1, path2`
 
+### B. Immediate tasks (`documentation/tasks/immediate-tasks.md`)
+- Mark each finished priority with **`✅ DONE`** next to the title or Priority line.
+- Example: `## 1. Add \`.env.example\` … ✅ DONE`
 
+### C. Short / medium / long-term lists
+- In `short-term-tasks.md`, `medium-term-tasks.md`, `long-term-tasks.md`:
+  - Prefix completed lines with **`[x]`** or **`✅`**
+
+### D. Feature status (`documentation/features/feature-status.md`)
+- When a feature becomes usable end-to-end, update the matrix row (Status / Completeness / Notes).
+
+### E. Known issues (`documentation/fixes/known-issues.md`)
+- For fixed issues, add at top of the issue section:
+  - `## Resolution: Fixed`
+  - `**Fixed in:** TASK-XXX / brief note`
+- Or move fixed items to a “Resolved” subsection and mark **Resolved**.
+
+### F. Roadmap (`documentation/implementation/implementation-roadmap.md`)
+- Check off completed Phase 1 (and later) bullet items with `- [x]`.
+
+### G. Optional progress log
+- Create or append `documentation/tasks/progress-log.md` with dated entries:
+  - Date, TASK-ID, summary, files touched, validation result.
+
+**Do not leave completed work still showing “Not Started” or unchecked boxes.**
+
+---
+
+## Implementation order (execute in sequence)
+
+### Phase A — Critical DX & reliability
+
+#### TASK-001 — Add `.env.example` and align README
+**Do:**
+1. Grep the repo for all `process.env.` usages.
+2. Create root `.env.example` with placeholders only, e.g.:

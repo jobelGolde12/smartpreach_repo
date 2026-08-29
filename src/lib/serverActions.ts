@@ -1,5 +1,15 @@
 'use server'
 
+import { initializeDatabase } from './turso'
+
+// Ensure database is initialized before any operations
+initializeDatabase()
+
+import { initializeDatabase } from './turso'
+
+// Ensure database is initialized before any operations
+initializeDatabase()
+
 import { getTursoClient } from './turso'
 
 export interface Verse {

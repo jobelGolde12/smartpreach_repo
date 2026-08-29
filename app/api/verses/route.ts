@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { fetchVerse, searchByKeyword, BibleVerse } from '@/lib/bibleApi'
 import { saveVerse, logSearch } from '@/lib/serverActions'
 import { searchVersesLocally } from '@/lib/turso'
+import { initializeDatabase } from '@/lib/turso'
 import { sanitizeQuery, isValidVerseQuery, rateLimit, clientIpFromHeaders } from '@/lib/security'
 
 async function searchAllSources(query: string): Promise<BibleVerse[]> {
@@ -45,6 +46,7 @@ async function searchAllSources(query: string): Promise<BibleVerse[]> {
 }
 
 export async function GET(request: NextRequest) {
+  initializeDatabase();
   const ip = clientIpFromHeaders(request.headers)
   const rl = rateLimit(`verses:get:${ip}`, 60, 60_000)
   if (!rl.ok) {

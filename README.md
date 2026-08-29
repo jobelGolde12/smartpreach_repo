@@ -56,8 +56,18 @@ cp .env.example .env
 
 Edit `.env` and add your Turso database credentials:
 ```env
+# Turso database configuration
+# Replace the following values with your actual credentials
+
+# Database URL for Turso (replace with your actual database URL)
 TURSO_DATABASE_URL=libsql://your-database-url.turso.io
+
+# Authentication token for Turso (replace with your actual token)
 TURSO_AUTH_TOKEN=your-auth-token-here
+
+# Optional: Local development with SQLite (no auth token needed)
+# Uncomment the following line for local testing
+# TURSO_DATABASE_URL=file:local.db
 ```
 
 For local development without Turso, you can use a local SQLite database:

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight, Sparkles, Loader2, X } from 'lucide-react'
 import { BibleVerse } from '@/lib/bibleApi'
+import { getRecentVerses } from '@/lib/serverActions'
 
 interface AiSuggestion {
   reference: string
@@ -34,10 +35,29 @@ export default function VerseSidebar({
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+const [recentVerses, setRecentVerses] = useState<BibleVerse[]>([])
+const [loadingRecent, setLoadingRecent] = useState(false)
+const [errorRecent, setErrorRecent] = useState<string | null>(null)
+
   useEffect(() => {
     if (currentVerse?.reference && currentVerse?.text) fetchSuggestions()
     else setSuggestions([])
   }, [currentVerse?.reference, currentVerse?.text])
+useEffect(() => {
+  const fetchRecent = async () => {
+    setLoadingRecent(true)
+    setErrorRecent(null)
+    try {
+      const data = await getRecentVerses()
+      setRecentVerses(data)
+    } catch (err) {
+      setErrorRecent('Failed to load recent verses')
+    } finally {
+      setLoadingRecent(false)
+    }
+  }
+  fetchRecent()
+}, [])
 
   const fetchSuggestions = async () => {
     if (!currentVerse?.reference || !currentVerse?.text) return
@@ -114,6 +134,21 @@ export default function VerseSidebar({
 
         {!isCollapsed ? (
           <div className="flex-1 overflow-y-auto custom-scrollbar p-3">
+            {/* Recent Verses Section */}
+            <div className="space-y-2">
+              <p className="text-[11px] font-semibold tracking-widest uppercase text-slate-500 dark:text-zinc-400 px-1 mb-1">Recent Verses</p>
+              <ul className="space-y-1">
+                {recentVerses.map((verse) => (
+                  <li
+                    key={verse.verse}
+                    onClick={() => onSelectVerse?.(verse)}
+                    className="cursor-pointer py-1 hover:bg-slate-100 dark:hover:bg-zinc-800"
+                  >
+                    <span className="block truncate">{verse.reference}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
             {searchedVerses.length > 0 && (
               <div className="space-y-2">
                 <p className="text-[11px] font-semibold tracking-widest uppercase text-slate-500 dark:text-zinc-400 px-1 mb-1">
