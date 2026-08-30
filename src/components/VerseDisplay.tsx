@@ -2,12 +2,14 @@
 
 import { BibleVerse } from '@/lib/bibleApi'
 import { useState, useEffect } from 'react'
-import { BookOpen, Maximize2, Minimize2, ChevronLeft, ChevronRight, Loader2, Heart } from 'lucide-react'
-import { addToFavorites, removeFromFavorites, getFavorites, findVerseIdByReference } from '@/lib/serverActions'
+import { BookOpen, Maximize2, Minimize2, ChevronLeft, ChevronRight, Loader2, Heart, ListMusic } from 'lucide-react'
+import { addToFavorites, removeFromFavorites, getFavorites, findVerseIdByReference, listPlaylists, addPlaylistItem } from '@/lib/serverActions'
 import { usePreferences } from './PreferencesProvider'
 
 interface VerseDisplayProps {
   verse: BibleVerse | null
+  secondaryVerse?: BibleVerse | null
+  parallelMode?: boolean
   isLoading?: boolean
   onNextVerse?: () => void
   onPreviousVerse?: () => void
@@ -18,6 +20,8 @@ interface VerseDisplayProps {
 
 export default function VerseDisplay({
   verse,
+  secondaryVerse,
+  parallelMode,
   isLoading,
   onNextVerse,
   onPreviousVerse,
@@ -33,6 +37,9 @@ export default function VerseDisplay({
   const [textVisible, setTextVisible] = useState(true)
   const [isFavorited, setIsFavorited] = useState(false)
   const [favoriteLoading, setFavoriteLoading] = useState(false)
+  const [showPlaylistMenu, setShowPlaylistMenu] = useState(false)
+  const [playlistList, setPlaylistList] = useState<{ id: number; title: string }[]>([])
+  const [addingToPlaylist, setAddingToPlaylist] = useState<number | null>(null)
 
   const translateText = async (text: string, targetLanguage: string) => {
     if (targetLanguage === 'English') return text
@@ -66,7 +73,6 @@ export default function VerseDisplay({
   }
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (verse) handleLanguageChange(selectedLanguage)
   }, [selectedLanguage, verse])
 
@@ -94,7 +100,6 @@ export default function VerseDisplay({
   }
 
   useEffect(() => {
-    // Check favorite status when verse changes
     const checkFavorite = async () => {
       if (!verse) {
         setIsFavorited(false)
@@ -120,9 +125,6 @@ export default function VerseDisplay({
       const isFav = favorites.some((f) => f.reference === verse.reference)
       const verseId = await findVerseIdByReference(verse.reference)
       if (!verseId) {
-        // If verse isn't in DB yet, save it first so we have an id
-        // Note: saveVerse is server-side; we rely on the DB lookup
-        // If no id found, we can't add favorite cleanly
         setIsFavorited(false)
         return
       }
@@ -155,7 +157,6 @@ export default function VerseDisplay({
     }
   }
 
-  // ── Keyboard shortcuts: ArrowLeft/Right for nav, F for fullscreen, Esc to exit ──
   useEffect(() => {
     const isTyping = () => {
       const el = document.activeElement as HTMLElement | null
@@ -166,22 +167,16 @@ export default function VerseDisplay({
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (isTyping()) return
-
-      // Escape closes fullscreen
       if (e.key === 'Escape' && isModal) {
         e.preventDefault()
         setIsModal(false)
         return
       }
-
-      // F toggles fullscreen (when verse is available)
       if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && verse) {
         e.preventDefault()
         setIsModal((prev) => !prev)
         return
       }
-
-      // Arrow navigation
       if (e.key === 'ArrowLeft' && canGoPrevious && onPreviousVerse && !isNavigating) {
         e.preventDefault()
         setIsNavigating(true)
@@ -269,6 +264,47 @@ export default function VerseDisplay({
         >
           <Heart className={`w-3.5 h-3.5 ${isFavorited ? 'fill-rose-500' : ''}`} />
         </button>
+        <div className="relative">
+          <button
+            onClick={async () => {
+              if (!verse) return
+              if (showPlaylistMenu) { setShowPlaylistMenu(false); return }
+              const rows = await listPlaylists()
+              const playlists = rows.map((r: Record<string, unknown>) => ({ id: Number(r.id), title: String(r.title || '') }))
+              setPlaylistList(playlists)
+              setShowPlaylistMenu(true)
+            }}
+            className="inline-flex items-center justify-center w-7 h-7 rounded-full border bg-slate-50 dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 text-slate-400 hover:text-blue-500 dark:text-zinc-400 dark:hover:text-blue-400 transition-colors cursor-pointer"
+            aria-label="Add to playlist"
+            title="Add to playlist"
+          >
+            <ListMusic className="w-3.5 h-3.5" />
+          </button>
+          {showPlaylistMenu && verse && (
+            <>
+              <div className="fixed inset-0 z-40" onClick={() => setShowPlaylistMenu(false)} />
+              <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 w-48 bg-white dark:bg-zinc-900 rounded-lg border border-slate-200 dark:border-zinc-700 shadow-lg z-50 overflow-hidden">
+                <p className="px-3 py-2 text-[11px] font-semibold text-slate-500 dark:text-zinc-400 border-b border-slate-100 dark:border-zinc-800">Add to playlist</p>
+                {playlistList.length === 0 && <p className="px-3 py-2 text-xs text-slate-400">No playlists yet</p>}
+                {playlistList.map(p => (
+                  <button
+                    key={p.id}
+                    disabled={addingToPlaylist === p.id}
+                    onClick={async () => {
+                      setAddingToPlaylist(p.id)
+                      await addPlaylistItem(p.id, verse.reference, verse.book_name, verse.chapter, verse.verse, verse.text)
+                      setAddingToPlaylist(null)
+                      setShowPlaylistMenu(false)
+                    }}
+                    className="w-full text-left px-3 py-2 text-xs hover:bg-slate-50 dark:hover:bg-zinc-800 disabled:opacity-50 cursor-pointer"
+                  >
+                    {addingToPlaylist === p.id ? 'Adding…' : p.title}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300">
           {isTranslating ? (
             <>
@@ -333,6 +369,12 @@ export default function VerseDisplay({
                 </div>
               )}
             </div>
+            {parallelMode && secondaryVerse && (
+              <div className="mt-8 pt-6 border-t border-slate-200 dark:border-zinc-800 w-full max-w-4xl">
+                <p className="text-xs uppercase tracking-widest text-slate-400 mb-2">{secondaryVerse.reference} (parallel)</p>
+                <blockquote className="font-serif text-lg md:text-xl text-slate-700 dark:text-zinc-300 leading-relaxed">&ldquo;{secondaryVerse.text}&rdquo;</blockquote>
+              </div>
+            )}
           </div>
           <div className="shrink-0 p-4 md:p-6 flex items-center justify-between gap-2 border-t border-slate-100 dark:border-zinc-800 max-w-5xl mx-auto w-full">
             <button
@@ -378,20 +420,33 @@ export default function VerseDisplay({
             </h1>
           </div>
 
-          <div className="relative w-full">
-            <blockquote
-              className={`font-serif text-slate-900 dark:text-zinc-100 transition-all duration-200 break-words [overflow-wrap:anywhere] ${getFontSizeClass()} ${textVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1'} ${isLongText ? 'max-h-[42vh] overflow-y-auto custom-scrollbar pr-1 text-left sm:text-center' : ''}`}
-            >
-              <span className="text-slate-300 dark:text-zinc-600 font-serif mr-1">“</span>
-              {displayText}
-              <span className="text-slate-300 dark:text-zinc-600 font-serif ml-1">”</span>
-            </blockquote>
-            {isTranslating && (
-              <div className="absolute inset-0 flex items-center justify-center bg-white/70 dark:bg-zinc-900/70">
-                <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
+          {parallelMode && secondaryVerse ? (
+            <div className="w-full grid lg:grid-cols-2 gap-6 text-left">
+              <div className="relative">
+                <p className="text-[10px] font-semibold tracking-widest uppercase text-slate-400 mb-2">Primary</p>
+                <blockquote className={`font-serif text-slate-900 dark:text-zinc-100 transition-all duration-200 break-words [overflow-wrap:anywhere] ${getFontSizeClass()} ${textVisible ? 'opacity-100' : 'opacity-0'}`}>“{displayText}”</blockquote>
               </div>
-            )}
-          </div>
+              <div className="relative border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-zinc-700 pt-4 lg:pt-0 lg:pl-6">
+                <p className="text-[10px] font-semibold tracking-widest uppercase text-slate-400 mb-2">Parallel – {secondaryVerse.reference}</p>
+                <blockquote className="font-serif text-slate-700 dark:text-zinc-300 text-[16px] md:text-[18px] leading-relaxed break-words [overflow-wrap:anywhere]">“{secondaryVerse.text}”</blockquote>
+              </div>
+            </div>
+          ) : (
+            <div className="relative w-full">
+              <blockquote
+                className={`font-serif text-slate-900 dark:text-zinc-100 transition-all duration-200 break-words [overflow-wrap:anywhere] ${getFontSizeClass()} ${textVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1'} ${isLongText ? 'max-h-[42vh] overflow-y-auto custom-scrollbar pr-1 text-left sm:text-center' : ''}`}
+              >
+                <span className="text-slate-300 dark:text-zinc-600 font-serif mr-1">“</span>
+                {displayText}
+                <span className="text-slate-300 dark:text-zinc-600 font-serif ml-1">”</span>
+              </blockquote>
+              {isTranslating && (
+                <div className="absolute inset-0 flex items-center justify-center bg-white/70 dark:bg-zinc-900/70">
+                  <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {navBar}

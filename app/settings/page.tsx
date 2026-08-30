@@ -1,14 +1,14 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { ArrowLeft, Palette, Bell, Shield, User, Type, Volume2 } from 'lucide-react'
+import { ArrowLeft, Palette, Bell, Shield, User, Type, Volume2, HardDrive, Keyboard, Mic } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useTheme } from '@/components/ThemeProvider'
 import { usePreferences } from '@/components/PreferencesProvider'
 import MobileBottomNavigation from '@/components/MobileBottomNavigation'
 
-type SettingsSection = 'appearance' | 'audio' | 'notifications' | 'privacy' | 'account'
+type SettingsSection = 'appearance' | 'audio' | 'notifications' | 'privacy' | 'account' | 'offline' | 'shortcuts' | 'voice'
 type Theme = 'light' | 'dark' | 'system'
 
 export default function Settings() {
@@ -29,6 +29,9 @@ export default function Settings() {
 
   const sidebarItems = [
     { id: 'appearance' as SettingsSection, icon: Palette, label: 'Appearance' },
+    { id: 'offline' as SettingsSection, icon: HardDrive, label: 'Offline Cache' },
+    { id: 'shortcuts' as SettingsSection, icon: Keyboard, label: 'Shortcuts' },
+    { id: 'voice' as SettingsSection, icon: Mic, label: 'Voice' },
     { id: 'audio' as SettingsSection, icon: Volume2, label: 'Audio' },
     { id: 'notifications' as SettingsSection, icon: Bell, label: 'Notifications' },
     { id: 'privacy' as SettingsSection, icon: Shield, label: 'Privacy' },
@@ -41,6 +44,122 @@ export default function Settings() {
       {children}
     </div>
   )
+
+function OfflineSettings() {
+  const [meta, setMeta] = useState<{ lastUpdated: number | null; count: number } | null>(null)
+  const [size, setSize] = useState('—')
+  const [downloading, setDownloading] = useState(false)
+  const [progress, setProgress] = useState({ current: 0, total: 0, books: '' })
+
+  useEffect(() => {
+    import('@/lib/offlineBible').then(async m => {
+      setMeta(await m.getCacheMeta())
+      setSize(await m.getCacheSizeEstimate())
+    })
+  }, [])
+
+  const clear = async () => {
+    const m = await import('@/lib/offlineBible')
+    await m.clearOfflineBible()
+    setMeta(await m.getCacheMeta())
+    setSize(await m.getCacheSizeEstimate())
+  }
+
+  // Full Bible download: fetch book-by-book in chunks
+  const downloadFullBible = async () => {
+    setDownloading(true)
+    const m = await import('@/lib/offlineBible')
+    let startIdx = 0
+    const CHUNK = 5
+    const TOTAL = 66 // all Bible books
+    let totalVerses = 0
+
+    while (startIdx < TOTAL) {
+      setProgress({ current: startIdx, total: TOTAL, books: `Books ${startIdx + 1}–${Math.min(startIdx + CHUNK, TOTAL)} of ${TOTAL}` })
+      try {
+        const res = await fetch(`/api/bible-download?start=${startIdx}&chunk=${CHUNK}`)
+        const data = await res.json()
+        if (data.verses?.length) {
+          await m.hydrateOfflineBible(data.verses)
+          totalVerses += data.count
+        }
+      } catch (e) {
+        console.error('Download chunk failed:', e)
+      }
+      startIdx += CHUNK
+    }
+
+    setMeta(await m.getCacheMeta())
+    setSize(await m.getCacheSizeEstimate())
+    setDownloading(false)
+    setProgress({ current: TOTAL, total: TOTAL, books: 'Complete!' })
+  }
+
+  // Quick sample download (just a few popular books)
+  const downloadSample = async () => {
+    setDownloading(true)
+    const m = await import('@/lib/offlineBible')
+    setProgress({ current: 0, total: 5, books: 'Downloading sample…' })
+    const sampleBooks = [
+      'John 1', 'John 3', 'Romans 8', 'Psalm 23', 'Philippians 4',
+      'Genesis 1', 'Matthew 5', 'Matthew 6', 'Ephesians 2', 'Hebrews 11'
+    ]
+    const allVerses: Array<{ reference: string; book: string; chapter: number; verse: number; text: string }> = []
+    for (let i = 0; i < sampleBooks.length; i++) {
+      setProgress({ current: i + 1, total: sampleBooks.length, books: sampleBooks[i] })
+      try {
+        const res = await fetch(`/api/verses?q=${encodeURIComponent(sampleBooks[i])}`)
+        const data = await res.json()
+        if (data.verses?.length) {
+          allVerses.push(...data.verses.map((v: { reference: string; book_name: string; chapter: number; verse: number; text: string }) => ({
+            reference: v.reference, book: v.book_name, chapter: v.chapter, verse: v.verse, text: v.text
+          })))
+        }
+      } catch {}
+    }
+    if (allVerses.length) await m.hydrateOfflineBible(allVerses)
+    setMeta(await m.getCacheMeta())
+    setSize(await m.getCacheSizeEstimate())
+    setDownloading(false)
+    setProgress({ current: 0, total: 0, books: '' })
+  }
+
+  const progressPct = progress.total > 0 ? Math.round((progress.current / progress.total) * 100) : 0
+
+  return (
+    <div className="space-y-4">
+      <Card title="Offline Bible Cache">
+        <div className="space-y-3">
+          <p className="text-xs text-slate-500 dark:text-zinc-400">Cached verses: <span className="font-medium text-slate-700 dark:text-zinc-200">{meta?.count ?? 0}</span> • Size: <span className="font-medium text-slate-700 dark:text-zinc-200">{size}</span></p>
+          <p className="text-xs text-slate-500 dark:text-zinc-400">Last updated: {meta?.lastUpdated ? new Date(meta.lastUpdated).toLocaleString() : 'never'}</p>
+
+          {downloading && (
+            <div className="space-y-2">
+              <div className="h-2 bg-slate-100 dark:bg-zinc-800 rounded-full overflow-hidden">
+                <div className="h-full bg-slate-900 dark:bg-white transition-all duration-300" style={{ width: `${progressPct}%` }} />
+              </div>
+              <p className="text-xs text-slate-500 dark:text-zinc-400">{progress.books} ({progressPct}%)</p>
+            </div>
+          )}
+
+          <div className="flex flex-col gap-2">
+            <button onClick={downloadFullBible} disabled={downloading} className="h-9 px-4 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+              {downloading ? 'Downloading…' : 'Download Full Bible (KJV)' }
+            </button>
+            <button onClick={downloadSample} disabled={downloading} className="h-9 px-4 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+              Download Sample (Popular Verses)
+            </button>
+            <button onClick={clear} disabled={downloading} className="h-9 px-4 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+              Clear Offline Data
+            </button>
+          </div>
+
+          <p className="text-[11px] text-slate-400 dark:text-zinc-500">The full Bible download fetches all 66 books from bible-api.com. This may take a few minutes. Data is stored locally in IndexedDB and works offline.</p>
+        </div>
+      </Card>
+    </div>
+  )
+}
 
   const renderContent = () => {
     switch (activeSection) {
@@ -135,6 +254,32 @@ export default function Settings() {
           </div>
         )
 
+      case 'offline':
+        return <OfflineSettings />
+      case 'shortcuts':
+        return (
+          <Card title="Keyboard Shortcuts">
+            <div className="space-y-2 text-xs">
+              {[
+                ['/ or Ctrl+K', 'Focus search'],
+                ['→ / j or ]', 'Next verse'],
+                ['← / k or [', 'Previous verse'],
+                ['F', 'Fullscreen'],
+                ['?', 'Help'],
+                ['Esc', 'Close'],
+              ].map(([k, d]) => (
+                <div key={k} className="flex justify-between py-1.5 border-b border-slate-100 dark:border-zinc-800 last:border-0"><span>{d}</span><kbd className="px-2 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 border text-xs">{k}</kbd></div>
+              ))}
+            </div>
+          </Card>
+        )
+      case 'voice':
+        return (
+          <Card title="Voice Search">
+            <p className="text-xs text-slate-500 dark:text-zinc-400 mb-3">Use the microphone button next to search to speak a verse (e.g. &quot;John three sixteen&quot;). Works in Chrome/Edge. Audio is processed by the browser&apos;s speech service.</p>
+            <p className="text-xs text-amber-600">Privacy: push-to-talk only, no always-listening.</p>
+          </Card>
+        )
       case 'privacy':
         return (
           <div className="space-y-4">

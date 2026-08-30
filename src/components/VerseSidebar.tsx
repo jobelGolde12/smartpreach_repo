@@ -1,9 +1,22 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { ChevronLeft, ChevronRight, Sparkles, Loader2, X } from 'lucide-react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Sparkles,
+  Loader2,
+  X,
+  BookOpen,
+  Network,
+  Heart,
+  History,
+  Search,
+} from 'lucide-react'
+
 import { BibleVerse } from '@/lib/bibleApi'
 import { getRecentVerses, getFavorites } from '@/lib/serverActions'
+import CollectionsPanel from './CollectionsPanel'
 
 interface AiSuggestion {
   reference: string
@@ -35,76 +48,102 @@ export default function VerseSidebar({
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-const [recentVerses, setRecentVerses] = useState<BibleVerse[]>([])
-const [loadingRecent, setLoadingRecent] = useState(false)
-const [errorRecent, setErrorRecent] = useState<string | null>(null)
-const [favorites, setFavorites] = useState<BibleVerse[]>([])
-const [loadingFavorites, setLoadingFavorites] = useState(false)
-const [errorFavorites, setErrorFavorites] = useState<string | null>(null)
+  const [recentVerses, setRecentVerses] = useState<BibleVerse[]>([])
+  const [loadingRecent, setLoadingRecent] = useState(false)
+
+  const [favorites, setFavorites] = useState<BibleVerse[]>([])
+  const [loadingFavorites, setLoadingFavorites] = useState(false)
 
   useEffect(() => {
-    if (currentVerse?.reference && currentVerse?.text) fetchSuggestions()
-    else setSuggestions([])
-  }, [currentVerse?.reference, currentVerse?.text])
-useEffect(() => {
-  const fetchRecent = async () => {
-    setLoadingRecent(true)
-    setErrorRecent(null)
-    try {
-      const data = await getRecentVerses()
-      setRecentVerses(data.map((v) => ({
-        book_name: v.book,
-        book_id: v.book,
-        chapter: v.chapter,
-        verse: v.verse,
-        text: v.text,
-        reference: v.reference,
-      })))
-    } catch (err) {
-      setErrorRecent('Failed to load recent verses')
-    } finally {
-      setLoadingRecent(false)
+    if (currentVerse?.reference && currentVerse?.text) {
+      fetchSuggestions()
+    } else {
+      setSuggestions([])
+      setError(null)
     }
-  }
-  fetchRecent()
+  }, [currentVerse?.reference, currentVerse?.text])
+
+  useEffect(() => {
+    const fetchRecent = async () => {
+      setLoadingRecent(true)
+
+      try {
+        const data = await getRecentVerses()
+
+        setRecentVerses(
+          data.map((v) => ({
+            book_name: v.book,
+            book_id: v.book,
+            chapter: v.chapter,
+            verse: v.verse,
+            text: v.text,
+            reference: v.reference,
+          }))
+        )
+      } catch {
+        // Silently fail — section will not render.
+      } finally {
+        setLoadingRecent(false)
+      }
+    }
+
+    fetchRecent()
   }, [])
 
   useEffect(() => {
     const fetchFavorites = async () => {
       setLoadingFavorites(true)
-      setErrorFavorites(null)
+
       try {
         const data = await getFavorites()
-        setFavorites(data.map((v) => ({
-          book_name: v.book,
-          book_id: v.book,
-          chapter: v.chapter,
-          verse: v.verse,
-          text: v.text,
-          reference: v.reference,
-        })))
-      } catch (err) {
-        setErrorFavorites('Failed to load favorites')
+
+        setFavorites(
+          data.map((v) => ({
+            book_name: v.book,
+            book_id: v.book,
+            chapter: v.chapter,
+            verse: v.verse,
+            text: v.text,
+            reference: v.reference,
+          }))
+        )
+      } catch {
+        // Silently fail — section will not render.
       } finally {
         setLoadingFavorites(false)
       }
     }
+
     fetchFavorites()
   }, [])
 
   const fetchSuggestions = async () => {
     if (!currentVerse?.reference || !currentVerse?.text) return
+
     setIsLoading(true)
     setError(null)
     setSuggestions([])
+
     try {
       const res = await fetch('/api/ai-suggestions', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reference: currentVerse.reference, text: currentVerse.text }),
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          reference: currentVerse.reference,
+          text: currentVerse.text,
+        }),
       })
+
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Failed to get suggestions')
+
+      if (!res.ok) {
+        throw new Error(
+          data.error || 'Failed to get suggestions'
+        )
+      }
+
       setSuggestions(data.suggestions || [])
     } catch {
       setError('Failed to load suggestions')
@@ -113,42 +152,161 @@ useEffect(() => {
     }
   }
 
+  const showFavorites =
+    !loadingFavorites && favorites.length > 0
+
+  const showRecent =
+    !loadingRecent && recentVerses.length > 0
+
   return (
     <>
-      {isMobileOpen && <div className="fixed inset-0 bg-slate-900/30 backdrop-blur-[1px] z-30 lg:hidden" onClick={onCloseMobile} aria-hidden="true" />}
+      {/* Mobile overlay */}
+      {isMobileOpen && (
+        <div
+          className="
+            fixed inset-0 z-30
+            bg-slate-950/20
+            backdrop-blur-[1px]
+            lg:hidden
+          "
+          onClick={onCloseMobile}
+          aria-hidden="true"
+        />
+      )}
 
       <aside
         className={`
-          ${isCollapsed ? 'w-14' : 'w-[85vw] max-w-[340px] lg:w-[340px]'}
-          bg-white dark:bg-zinc-900 border-l border-slate-200 dark:border-zinc-800
-          flex flex-col shrink-0
-          transition-all duration-200
-          lg:translate-x-0 fixed inset-y-0 right-0 z-50 lg:z-40 lg:static
-          ${isMobileOpen ? 'translate-x-0' : 'translate-x-full lg:translate-x-0'}
-          h-full pb-[88px] lg:pb-0
+          bg-white dark:bg-zinc-900
+          border-l border-slate-200 dark:border-zinc-800
+
+          flex flex-col
+          min-w-0
+          overflow-hidden
+
+          transition-[width,transform,flex-basis]
+          duration-200
+
+          fixed inset-y-0 right-0 z-50
+          h-full
+
+          lg:static
+          lg:z-40
+          lg:h-full
+          lg:translate-x-0
+
+          ${
+            isCollapsed
+              ? `
+                w-14
+                shrink-0
+                flex-none
+              `
+              : `
+                w-[88vw]
+                max-w-[420px]
+
+                lg:w-auto
+                lg:max-w-none
+                lg:basis-[20%]
+                lg:shrink-0
+                lg:grow-0
+                lg:min-w-[300px]
+              `
+          }
+
+          ${
+            isMobileOpen
+              ? 'translate-x-0'
+              : 'translate-x-full lg:translate-x-0'
+          }
+
+          pb-[88px]
+          lg:pb-0
         `}
       >
-        <div className="h-12 px-3 flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 shrink-0">
+        {/* Header */}
+        <div
+          className="
+            h-12
+            px-4
+            shrink-0
+            flex items-center justify-between
+            border-b border-slate-200
+            dark:border-zinc-800
+          "
+        >
           {!isCollapsed ? (
             <>
-              <h2 className="text-[13px] font-semibold tracking-tight text-slate-900 dark:text-white flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-slate-500" />
-                {searchedVerses.length > 0 ? 'Search Results' : 'Related'}
+              <h2
+                className="
+                  flex items-center gap-2
+                  text-[13px]
+                  font-semibold
+                  tracking-tight
+                  text-slate-900
+                  dark:text-white
+                "
+              >
+                {searchedVerses.length > 0 ? (
+                  <Search className="w-4 h-4 text-slate-500" />
+                ) : (
+                  <Network className="w-4 h-4 text-slate-500" />
+                )}
+
+                <span>
+                  {searchedVerses.length > 0
+                    ? 'Search Results'
+                    : 'Related'}
+                </span>
               </h2>
+
               <div className="flex items-center gap-1">
                 {onToggleCollapse && (
                   <button
+                    type="button"
                     onClick={onToggleCollapse}
-                    className="w-7 h-7 inline-flex items-center justify-center rounded-md hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-500 hover:text-slate-700 dark:text-zinc-400 transition-colors cursor-pointer"
-                    aria-label="Collapse"
+                    className="
+                      w-8 h-8
+                      inline-flex items-center justify-center
+                      rounded-lg
+
+                      text-slate-500
+                      dark:text-zinc-400
+
+                      hover:bg-slate-100
+                      hover:text-slate-900
+
+                      dark:hover:bg-zinc-800
+                      dark:hover:text-white
+
+                      transition-colors
+                      cursor-pointer
+                    "
+                    aria-label="Collapse related sidebar"
+                    title="Collapse sidebar"
                   >
                     <ChevronRight className="w-4 h-4" />
                   </button>
                 )}
+
                 <button
+                  type="button"
                   onClick={onCloseMobile}
-                  className="lg:hidden w-7 h-7 inline-flex items-center justify-center rounded-md hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-                  aria-label="Close"
+                  className="
+                    lg:hidden
+                    w-8 h-8
+                    inline-flex items-center justify-center
+                    rounded-lg
+
+                    text-slate-500
+
+                    hover:bg-slate-100
+                    dark:hover:bg-zinc-800
+
+                    transition-colors
+                    cursor-pointer
+                  "
+                  aria-label="Close sidebar"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -156,9 +314,25 @@ useEffect(() => {
             </>
           ) : (
             <button
+              type="button"
               onClick={onToggleCollapse}
-              className="mx-auto w-7 h-7 inline-flex items-center justify-center rounded-md hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-500 transition-colors cursor-pointer"
-              aria-label="Expand"
+              className="
+                mx-auto
+                w-8 h-8
+                inline-flex items-center justify-center
+                rounded-lg
+
+                text-slate-500
+                dark:text-zinc-400
+
+                hover:bg-slate-100
+                dark:hover:bg-zinc-800
+
+                transition-colors
+                cursor-pointer
+              "
+              aria-label="Expand related sidebar"
+              title="Expand sidebar"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -166,126 +340,537 @@ useEffect(() => {
         </div>
 
         {!isCollapsed ? (
-          <div className="flex-1 overflow-y-auto custom-scrollbar p-3">
-            {/* Favorites Section */}
-            <div className="space-y-2 mt-4">
-              <p className="text-[11px] font-semibold tracking-widest uppercase text-slate-500 dark:text-zinc-400 px-1 mb-1">Favorites</p>
-              {loadingFavorites && (
-                <div className="flex items-center justify-center py-2">
-                  <Loader2 className="w-4 h-4 animate-spin text-slate-400" />
+          <div
+            className="
+              flex-1
+              min-h-0
+              overflow-y-auto
+              overflow-x-hidden
+              custom-scrollbar
+              p-4
+            "
+          >
+            {/* Collections */}
+            <CollectionsPanel
+              currentReference={currentVerse?.reference || null}
+              onSelectReference={(ref) =>
+                onSelectSuggestion?.(ref)
+              }
+            />
+
+            {/* Favorites */}
+            {showFavorites && (
+              <section className="mt-5">
+                <div className="flex items-center gap-2 px-1 mb-2">
+                  <Heart className="w-3.5 h-3.5 text-slate-400" />
+
+                  <p
+                    className="
+                      text-[11px]
+                      font-semibold
+                      tracking-widest
+                      uppercase
+                      text-slate-500
+                      dark:text-zinc-400
+                    "
+                  >
+                    Favorites
+                  </p>
                 </div>
-              )}
-              {!loadingFavorites && errorFavorites && (
-                <p className="text-xs text-red-500 px-1">{errorFavorites}</p>
-              )}
-              {!loadingFavorites && !errorFavorites && favorites.length === 0 && (
-                <p className="text-xs text-slate-400 px-1">No favorites yet</p>
-              )}
-              {!loadingFavorites && favorites.length > 0 && (
+
                 <ul className="space-y-1">
                   {favorites.map((verse) => (
-                    <li
-                      key={verse.reference}
-                      onClick={() => onSelectVerse?.(verse)}
-                      className="cursor-pointer py-1 hover:bg-slate-50 dark:hover:bg-zinc-800 rounded px-1"
-                    >
-                      <span className="block truncate text-xs text-slate-700 dark:text-zinc-300">{verse.reference}</span>
+                    <li key={verse.reference}>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onSelectVerse?.(verse)
+                        }
+                        className="
+                          w-full
+                          text-left
+                          cursor-pointer
+
+                          py-2
+                          px-2.5
+                          rounded-lg
+
+                          hover:bg-slate-50
+                          dark:hover:bg-zinc-800
+
+                          transition-colors
+                        "
+                      >
+                        <span
+                          className="
+                            block truncate
+                            text-xs
+                            font-medium
+                            text-slate-700
+                            dark:text-zinc-300
+                          "
+                        >
+                          {verse.reference}
+                        </span>
+                      </button>
                     </li>
                   ))}
                 </ul>
-              )}
-            </div>
+              </section>
+            )}
 
-            {/* Recent Verses Section */}
-            <div className="space-y-2">
-              <p className="text-[11px] font-semibold tracking-widest uppercase text-slate-500 dark:text-zinc-400 px-1 mb-1">Recent Verses</p>
-              <ul className="space-y-1">
-                {recentVerses.map((verse) => (
-                  <li
-                    key={verse.verse}
-                    onClick={() => onSelectVerse?.(verse)}
-                    className="cursor-pointer py-1 hover:bg-slate-100 dark:hover:bg-zinc-800"
+            {/* Recent verses */}
+            {showRecent && (
+              <section className="mt-5">
+                <div className="flex items-center gap-2 px-1 mb-2">
+                  <History className="w-3.5 h-3.5 text-slate-400" />
+
+                  <p
+                    className="
+                      text-[11px]
+                      font-semibold
+                      tracking-widest
+                      uppercase
+                      text-slate-500
+                      dark:text-zinc-400
+                    "
                   >
-                    <span className="block truncate">{verse.reference}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+                    Recent Verses
+                  </p>
+                </div>
+
+                <ul className="space-y-1">
+                  {recentVerses.map((verse) => (
+                    <li
+                      key={`${verse.reference}-${verse.verse}`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onSelectVerse?.(verse)
+                        }
+                        className="
+                          w-full
+                          text-left
+                          cursor-pointer
+
+                          py-2
+                          px-2.5
+                          rounded-lg
+
+                          hover:bg-slate-50
+                          dark:hover:bg-zinc-800
+
+                          transition-colors
+                        "
+                      >
+                        <span
+                          className="
+                            block truncate
+                            text-xs
+                            font-medium
+                            text-slate-700
+                            dark:text-zinc-300
+                          "
+                        >
+                          {verse.reference}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {/* Search results */}
             {searchedVerses.length > 0 && (
-              <div className="space-y-2">
-                <p className="text-[11px] font-semibold tracking-widest uppercase text-slate-500 dark:text-zinc-400 px-1 mb-1">
-                  Found {searchedVerses.length}
-                </p>
+              <section className="space-y-2 mt-5">
+                <div className="flex items-center gap-2 px-1 mb-2">
+                  <Search className="w-3.5 h-3.5 text-slate-400" />
+
+                  <p
+                    className="
+                      text-[11px]
+                      font-semibold
+                      tracking-widest
+                      uppercase
+                      text-slate-500
+                      dark:text-zinc-400
+                    "
+                  >
+                    Found {searchedVerses.length}
+                  </p>
+                </div>
+
                 {searchedVerses.map((verse, idx) => (
                   <button
+                    type="button"
                     key={`${verse.reference}-${idx}`}
-                    onClick={() => onSelectVerse?.(verse)}
-                    className="w-full text-left p-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700 transition-colors group cursor-pointer"
+                    onClick={() =>
+                      onSelectVerse?.(verse)
+                    }
+                    className="
+                      w-full
+                      min-w-0
+                      text-left
+                      cursor-pointer
+
+                      p-3
+                      rounded-xl
+
+                      border
+                      border-slate-200
+                      dark:border-zinc-800
+
+                      bg-white
+                      dark:bg-zinc-900
+
+                      hover:bg-slate-50
+                      dark:hover:bg-zinc-800
+
+                      hover:border-slate-300
+                      dark:hover:border-zinc-700
+
+                      transition-colors
+                    "
                   >
-                    <p className="text-[13px] font-semibold text-slate-900 dark:text-white leading-none mb-1.5">{verse.reference}</p>
-                    <p className="text-[13px] leading-relaxed text-slate-600 dark:text-zinc-400 line-clamp-2">{verse.text}</p>
+                    <p
+                      className="
+                        text-[13px]
+                        font-semibold
+                        leading-none
+                        mb-1.5
+
+                        text-slate-900
+                        dark:text-white
+                      "
+                    >
+                      {verse.reference}
+                    </p>
+
+                    <p
+                      className="
+                        text-[13px]
+                        leading-relaxed
+                        line-clamp-2
+
+                        text-slate-600
+                        dark:text-zinc-400
+                      "
+                    >
+                      {verse.text}
+                    </p>
                   </button>
                 ))}
-              </div>
+              </section>
             )}
 
-            {searchedVerses.length === 0 && isLoading && (
-              <div className="flex flex-col items-center justify-center py-16 gap-3">
-                <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
-                <p className="text-xs text-slate-500 dark:text-zinc-400">Generating suggestions…</p>
-              </div>
-            )}
+            {/* Loading AI suggestions */}
+            {searchedVerses.length === 0 &&
+              isLoading && (
+                <div
+                  className="
+                    flex flex-col
+                    items-center justify-center
+                    py-16
+                    gap-3
+                  "
+                >
+                  <Loader2
+                    className="
+                      w-6 h-6
+                      animate-spin
+                      text-slate-400
+                    "
+                  />
 
-            {searchedVerses.length === 0 && !isLoading && error && (
-              <div className="text-center py-12">
-                <p className="text-sm text-red-600 dark:text-red-400 mb-3">{error}</p>
-                <button onClick={fetchSuggestions} className="text-xs font-medium text-slate-900 dark:text-white underline underline-offset-4 cursor-pointer">
-                  Try again
-                </button>
-              </div>
-            )}
+                  <p
+                    className="
+                      text-xs
+                      text-slate-500
+                      dark:text-zinc-400
+                    "
+                  >
+                    Generating suggestions…
+                  </p>
+                </div>
+              )}
 
-            {searchedVerses.length === 0 && !isLoading && !error && suggestions.length > 0 && (
-              <div className="space-y-2">
-                <p className="text-[11px] font-semibold tracking-widest uppercase text-slate-500 dark:text-zinc-400 px-1 mb-1">AI Suggestions</p>
-                {suggestions.map((s, i) => (
+            {/* Error */}
+            {searchedVerses.length === 0 &&
+              !isLoading &&
+              error &&
+              currentVerse && (
+                <div className="text-center py-12">
+                  <p
+                    className="
+                      text-sm
+                      text-red-600
+                      dark:text-red-400
+                      mb-3
+                    "
+                  >
+                    {error}
+                  </p>
+
                   <button
-                    key={i}
-                    onClick={() => onSelectSuggestion?.(s.reference)}
-                    className="w-full text-left p-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700 transition-colors cursor-pointer"
+                    type="button"
+                    onClick={fetchSuggestions}
+                    className="
+                      text-xs
+                      font-medium
+                      text-slate-900
+                      dark:text-white
+
+                      underline
+                      underline-offset-4
+
+                      cursor-pointer
+                    "
                   >
-                    <p className="text-[13px] font-semibold text-slate-900 dark:text-white mb-1">{s.reference}</p>
-                    <p className="text-xs leading-relaxed text-slate-500 dark:text-zinc-400">{s.reason}</p>
+                    Try again
                   </button>
-                ))}
-              </div>
-            )}
-
-            {searchedVerses.length === 0 && !isLoading && !error && suggestions.length === 0 && currentVerse && (
-              <div className="text-center py-16">
-                <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-zinc-800 flex items-center justify-center mx-auto mb-3">
-                  <Sparkles className="w-5 h-5 text-slate-400" />
                 </div>
-                <p className="text-xs text-slate-500 dark:text-zinc-400">No suggestions available</p>
-              </div>
-            )}
+              )}
 
-            {searchedVerses.length === 0 && !isLoading && !error && suggestions.length === 0 && !currentVerse && (
-              <div className="text-center py-16">
-                <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-zinc-800 flex items-center justify-center mx-auto mb-3">
-                  <Sparkles className="w-5 h-5 text-slate-400" />
+            {/* AI Suggestions */}
+            {searchedVerses.length === 0 &&
+              !isLoading &&
+              !error &&
+              suggestions.length > 0 && (
+                <section className="space-y-2 mt-5">
+                  <div className="flex items-center gap-2 px-1 mb-2">
+                    <Sparkles className="w-3.5 h-3.5 text-slate-400" />
+
+                    <p
+                      className="
+                        text-[11px]
+                        font-semibold
+                        tracking-widest
+                        uppercase
+
+                        text-slate-500
+                        dark:text-zinc-400
+                      "
+                    >
+                      AI Suggestions
+                    </p>
+                  </div>
+
+                  {suggestions.map((suggestion, index) => (
+                    <button
+                      type="button"
+                      key={`${suggestion.reference}-${index}`}
+                      onClick={() =>
+                        onSelectSuggestion?.(
+                          suggestion.reference
+                        )
+                      }
+                      className="
+                        w-full
+                        min-w-0
+                        text-left
+                        cursor-pointer
+
+                        p-3
+                        rounded-xl
+
+                        border
+                        border-slate-200
+                        dark:border-zinc-800
+
+                        bg-white
+                        dark:bg-zinc-900
+
+                        hover:bg-slate-50
+                        dark:hover:bg-zinc-800
+
+                        hover:border-slate-300
+                        dark:hover:border-zinc-700
+
+                        transition-colors
+                      "
+                    >
+                      <p
+                        className="
+                          text-[13px]
+                          font-semibold
+                          text-slate-900
+                          dark:text-white
+                          mb-1
+                        "
+                      >
+                        {suggestion.reference}
+                      </p>
+
+                      <p
+                        className="
+                          text-xs
+                          leading-relaxed
+                          text-slate-500
+                          dark:text-zinc-400
+                        "
+                      >
+                        {suggestion.reason}
+                      </p>
+                    </button>
+                  ))}
+                </section>
+              )}
+
+            {/* No suggestions */}
+            {searchedVerses.length === 0 &&
+              !isLoading &&
+              !error &&
+              suggestions.length === 0 &&
+              currentVerse && (
+                <div
+                  className="
+                    flex flex-col
+                    items-center
+                    justify-center
+                    text-center
+                    py-16
+                  "
+                >
+                  <div
+                    className="
+                      w-11 h-11
+                      rounded-2xl
+
+                      bg-slate-100
+                      dark:bg-zinc-800
+
+                      flex items-center justify-center
+                      mb-3
+                    "
+                  >
+                    <Sparkles
+                      className="
+                        w-5 h-5
+                        text-slate-400
+                        dark:text-zinc-500
+                      "
+                    />
+                  </div>
+
+                  <p
+                    className="
+                      text-xs
+                      text-slate-500
+                      dark:text-zinc-400
+                    "
+                  >
+                    No suggestions available
+                  </p>
                 </div>
-                <p className="text-sm font-medium text-slate-700 dark:text-zinc-200 mb-1">No verse selected</p>
-                <p className="text-xs leading-relaxed text-slate-500 dark:text-zinc-400 max-w-[220px] mx-auto">Select a verse to see related scriptures and AI suggestions.</p>
-              </div>
-            )}
+              )}
+
+            {/* Empty state */}
+            {searchedVerses.length === 0 &&
+              !isLoading &&
+              !error &&
+              suggestions.length === 0 &&
+              !currentVerse && (
+                <div
+                  className="
+                    min-h-[320px]
+                    flex flex-col
+                    items-center justify-center
+                    text-center
+                    px-5
+                    py-16
+                  "
+                >
+                  <div
+                    className="
+                      w-12 h-12
+                      rounded-2xl
+
+                      bg-slate-100
+                      dark:bg-zinc-800
+
+                      flex items-center justify-center
+                      mb-4
+                    "
+                  >
+                    <BookOpen
+                      className="
+                        w-6 h-6
+                        text-slate-400
+                        dark:text-zinc-500
+                      "
+                    />
+                  </div>
+
+                  <p
+                    className="
+                      text-sm
+                      font-semibold
+                      text-slate-800
+                      dark:text-zinc-100
+                      mb-1.5
+                    "
+                  >
+                    No verse selected
+                  </p>
+
+                  <p
+                    className="
+                      max-w-[260px]
+                      text-xs
+                      leading-relaxed
+                      text-slate-500
+                      dark:text-zinc-400
+                    "
+                  >
+                    Select a verse to see related scriptures,
+                    collections, and AI suggestions.
+                  </p>
+                </div>
+              )}
           </div>
         ) : (
-          <div className="flex-1 flex flex-col items-center justify-center gap-2 py-6">
-            <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-zinc-800 flex items-center justify-center">
-              <Sparkles className="w-4 h-4 text-slate-400" />
+          <div
+            className="
+              flex-1
+              flex flex-col
+              items-center justify-center
+              gap-3
+              py-6
+            "
+          >
+            <div
+              className="
+                w-9 h-9
+                rounded-xl
+
+                bg-slate-100
+                dark:bg-zinc-800
+
+                flex items-center justify-center
+              "
+            >
+              <Network
+                className="
+                  w-4 h-4
+                  text-slate-400
+                "
+              />
             </div>
-            <span className="text-[10px] font-semibold tracking-widest uppercase text-slate-400 writing-vertical">Related</span>
+
+            <span
+              className="
+                text-[10px]
+                font-semibold
+                tracking-widest
+                uppercase
+                text-slate-400
+                writing-vertical
+              "
+            >
+              Related
+            </span>
           </div>
         )}
       </aside>

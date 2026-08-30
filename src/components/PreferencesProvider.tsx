@@ -23,24 +23,24 @@ export function usePreferences() {
 }
 
 export default function PreferencesProvider({ children }: { children: ReactNode }) {
-  const [preferences, setPreferencesState] = useState<Preferences>(() => {
-    if (typeof window !== 'undefined') {
+  const [preferences, setPreferencesState] = useState<Preferences>({ fontSize: 'medium', language: 'en' })
+
+  // Hydrate from localStorage after mount to avoid SSR mismatch
+  useEffect(() => {
+    try {
       const saved = localStorage.getItem('preferences')
-      if (saved) {
-        return JSON.parse(saved)
-      }
-    }
-    return { fontSize: 'medium', language: 'en' }
-  })
+      if (saved) setPreferencesState(JSON.parse(saved))
+    } catch {}
+  }, [])
 
   const setPreferences = (prefs: Partial<Preferences>) => {
     setPreferencesState((prev) => ({ ...prev, ...prefs }))
   }
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
+    try {
       localStorage.setItem('preferences', JSON.stringify(preferences))
-    }
+    } catch {}
   }, [preferences])
 
   return (

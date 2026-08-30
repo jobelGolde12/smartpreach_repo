@@ -134,7 +134,7 @@ export default function RootLayout({
         >
           Skip to content
         </a>
-        <ThemeProvider><PreferencesProvider>{children}</PreferencesProvider></ThemeProvider>
+        <ThemeProvider><PreferencesProvider>{children}<div aria-live="polite" aria-atomic="true" className="sr-only" id="a11y-announcer" /></PreferencesProvider></ThemeProvider>
       </body>
     </html>
   );

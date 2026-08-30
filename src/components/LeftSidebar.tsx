@@ -2,8 +2,10 @@
 
 import { useState, useEffect } from 'react'
 import { BibleVerse } from '@/lib/bibleApi'
-import { ChevronLeft, ChevronRight, X, BookOpen, Layout, Settings, FileText, Search, Sparkles, Home } from 'lucide-react'
+import { ChevronLeft, ChevronRight, X, BookOpen, Layout, Settings, FileText, Search, Sparkles, Home, ListMusic, ScrollText } from 'lucide-react'
 import BibleNavigatorContent from './BibleNavigatorContent'
+import SermonOutline from './SermonOutline'
+import PlaylistPanel from './PlaylistPanel'
 
 interface LeftSidebarProps {
   onSelectVerse: (verse: BibleVerse) => void
@@ -18,7 +20,7 @@ interface LeftSidebarProps {
   onBottomTabChange?: (tab: 'home' | 'bible' | 'search' | 'related' | 'settings') => void
 }
 
-type SidebarView = 'menu' | 'bible-navigator' | 'notes' | 'settings'
+type SidebarView = 'menu' | 'bible-navigator' | 'notes' | 'settings' | 'sermons' | 'playlists'
 
 export default function LeftSidebar({
   onSelectVerse,
@@ -41,7 +43,9 @@ export default function LeftSidebar({
 
   const menuItems = [
     { id: 'bible-navigator' as SidebarView, label: 'Bible Navigator', icon: BookOpen, desc: 'Browse books & chapters' },
-    { id: 'notes' as SidebarView, label: 'Notes', icon: FileText, desc: 'Coming soon' },
+    { id: 'sermons' as SidebarView, label: 'Sermon Outlines', icon: ScrollText, desc: 'Outlines & notes' },
+    { id: 'playlists' as SidebarView, label: 'Playlists / Series', icon: ListMusic, desc: 'Verse sequences' },
+    { id: 'notes' as SidebarView, label: 'Notes', icon: FileText, desc: 'Quick notes' },
     { id: 'settings' as SidebarView, label: 'Settings', icon: Settings, desc: 'Preferences' },
   ]
 
@@ -121,27 +125,42 @@ export default function LeftSidebar({
         {!isCollapsed ? (
           <div className="flex-1 overflow-hidden flex flex-col">
             {currentView === 'menu' && (
-              <div className="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-1">
-                {menuItems.map((item) => (
-                  <button
-                    key={item.id}
-                    onClick={() => handleMenuClick(item.id)}
-                    className="w-full flex items-center gap-3 px-3 py-3 text-left rounded-xl hover:bg-slate-50 dark:hover:bg-zinc-800 border border-transparent hover:border-slate-200 dark:hover:border-zinc-700 transition-colors group cursor-pointer"
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-zinc-800 group-hover:bg-white dark:group-hover:bg-zinc-700 border border-slate-200 dark:border-zinc-700 flex items-center justify-center shrink-0 transition-colors">
-                      <item.icon className="w-4 h-4 text-slate-600 dark:text-zinc-300" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-[13px] font-medium text-slate-900 dark:text-white leading-none">{item.label}</p>
-                      <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">{item.desc}</p>
-                    </div>
-                  </button>
-                ))}
+              <div className="flex-1 overflow-y-auto custom-scrollbar p-2 space-y-0.5">
+                {menuItems.map((item) => {
+                  const isActive = currentView === item.id
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => handleMenuClick(item.id)}
+                      className={`w-full flex items-center gap-3 px-3 py-2.5 text-left rounded-lg transition-all duration-150 group cursor-pointer ${
+                        isActive
+                          ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
+                          : 'text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                      }`}
+                    >
+                      <item.icon className={`w-4 h-4 shrink-0 transition-colors ${
+                        isActive
+                          ? 'text-white dark:text-slate-900'
+                          : 'text-slate-500 dark:text-zinc-400 group-hover:text-slate-700 dark:group-hover:text-zinc-200'
+                      }`} />
+                      <div className="min-w-0">
+                        <p className={`text-[13px] font-medium leading-none ${
+                          isActive ? 'text-white dark:text-slate-900' : 'text-slate-900 dark:text-white'
+                        }`}>{item.label}</p>
+                        {!isActive && (
+                          <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">{item.desc}</p>
+                        )}
+                      </div>
+                    </button>
+                  )
+                })}
               </div>
             )}
 
             {currentView === 'bible-navigator' && <BibleNavigatorContent onSelectVerse={onSelectVerse} isCollapsed={isCollapsed} onViewStateChange={(state) => setNavViewState(state as 'books' | 'chapters' | 'verses')} />}
 
+            {currentView === 'sermons' && <SermonOutline onSelectVerse={(ref) => fetch(`/api/verses?q=${encodeURIComponent(ref)}`).then(r=>r.json()).then(d=> d.verses?.[0] && onSelectVerse(d.verses[0]))} />}
+            {currentView === 'playlists' && <PlaylistPanel onSelectVerse={onSelectVerse} currentVerse={null} />}
             {currentView === 'notes' && (
               <div className="flex-1 flex items-center justify-center p-6 text-center">
                 <div>
@@ -149,7 +168,7 @@ export default function LeftSidebar({
                     <FileText className="w-5 h-5 text-slate-400" />
                   </div>
                   <p className="text-sm font-medium text-slate-700 dark:text-zinc-200">Notes</p>
-                  <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">Coming soon</p>
+                  <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">Use Sermon Outlines for structured notes</p>
                 </div>
               </div>
             )}
@@ -177,7 +196,7 @@ export default function LeftSidebar({
 
         {/* Bottom nav replicated inside sidebar for large screens — very bottom of sidebar */}
         {!isCollapsed && onBottomTabChange && (
-          <div className="hidden lg:flex flex-col gap-1 p-2 border-t border-slate-100 dark:border-zinc-800 mt-auto bg-white dark:bg-zinc-900">
+          <div className="hidden lg:flex flex-col gap-0.5 p-2 border-t border-slate-100 dark:border-zinc-800 mt-auto bg-white dark:bg-zinc-900">
             {(
               [
                 { id: 'home' as const, label: 'Home', icon: Home },
@@ -193,10 +212,10 @@ export default function LeftSidebar({
                 <button
                   key={item.id}
                   onClick={() => onBottomTabChange(item.id)}
-                  className={`flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm font-medium transition-colors text-left cursor-pointer ${
+                  className={`flex items-center gap-3 w-full px-3 py-2 rounded-lg text-sm font-medium transition-all duration-150 text-left cursor-pointer ${
                     active
                       ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
-                      : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-50 dark:hover:bg-zinc-800'
+                      : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800'
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />

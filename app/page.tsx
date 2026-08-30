@@ -1,14 +1,21 @@
 'use client'
 
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useMemo } from 'react'
 import Link from 'next/link'
 import SearchBar from '@/components/SearchBar'
 import VerseDisplay from '@/components/VerseDisplay'
 import VerseSidebar from '@/components/VerseSidebar'
 import LeftSidebar from '@/components/LeftSidebar'
 import MobileBottomNavigation from '@/components/MobileBottomNavigation'
+import OfflineBanner from '@/components/OfflineBanner'
+import ServiceWorkerRegister from '@/components/ServiceWorkerRegister'
+import VoiceSearchButton from '@/components/VoiceSearchButton'
+import TranslationSelector from '@/components/TranslationSelector'
+import ShortcutHelpModal from '@/components/ShortcutHelpModal'
 import { BibleVerse } from '@/lib/bibleApi'
-import { BookOpen, Settings, Languages } from 'lucide-react'
+import { BookOpen, Settings, Languages, Monitor } from 'lucide-react'
+import { normalizeSpokenReference } from '@/lib/searchEngine'
+import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts'
 
 function NineDotsIcon({ className }: { className?: string }) {
   return (
@@ -29,6 +36,7 @@ function NineDotsIcon({ className }: { className?: string }) {
 export default function Home() {
   const [searchedVerses, setSearchedVerses] = useState<BibleVerse[]>([])
   const [selectedVerse, setSelectedVerse] = useState<BibleVerse | null>(null)
+  const [secondaryVerse, setSecondaryVerse] = useState<BibleVerse | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [leftSidebarOpen, setLeftSidebarOpen] = useState(false)
   const [rightSidebarOpen, setRightSidebarOpen] = useState(false)
@@ -55,6 +63,22 @@ export default function Home() {
   const [selectedLanguage, setSelectedLanguage] = useState('English')
   const [activeBottomTab, setActiveBottomTab] = useState<'home' | 'bible' | 'search' | 'related' | 'settings'>('home')
   const [leftForcedView, setLeftForcedView] = useState<'menu' | 'bible-navigator' | 'notes' | 'settings' | null>(null)
+  const [translation, setTranslation] = useState('kjv')
+  const [secondaryTranslation, setSecondaryTranslation] = useState('web')
+  const [parallelMode, setParallelMode] = useState(false)
+  const [showHelp, setShowHelp] = useState(false)
+  const [syncId, setSyncId] = useState<string | null>(null)
+  const [searchFilters, setSearchFilters] = useState<{ testament?: 'Old' | 'New'; book?: string }>({})
+
+  useEffect(() => {
+    setTranslation(localStorage.getItem('translation') || 'kjv')
+    setSecondaryTranslation(localStorage.getItem('secondaryTranslation') || 'web')
+    setParallelMode(localStorage.getItem('parallelMode') === '1')
+    setSyncId(localStorage.getItem('syncId'))
+  }, [])
+  useEffect(() => { localStorage.setItem('translation', translation) }, [translation])
+  useEffect(() => { localStorage.setItem('secondaryTranslation', secondaryTranslation) }, [secondaryTranslation])
+  useEffect(() => { localStorage.setItem('parallelMode', parallelMode ? '1' : '0') }, [parallelMode])
 
   const handleVerseSelect = useCallback(async (verse: BibleVerse) => {
     setSelectedVerse(verse)
@@ -63,11 +87,23 @@ export default function Home() {
       chapter: verse.chapter,
       verse: verse.verse,
     })
-    // On mobile/tablet, close drawers and return to Home tab after selection (lg is desktop)
+    // parallel fetch
+    if (parallelMode) {
+      try {
+        const res = await fetch(`/api/verses?q=${encodeURIComponent(verse.reference)}&translation=${secondaryTranslation}`)
+        const data = await res.json()
+        setSecondaryVerse(data.verses?.[0] || null)
+      } catch { setSecondaryVerse(null) }
+    } else setSecondaryVerse(null)
+
     if (typeof window !== 'undefined' && window.innerWidth < 1024) {
       setLeftSidebarOpen(false)
       setRightSidebarOpen(false)
       setActiveBottomTab('home')
+    }
+    // sync push
+    if (syncId) {
+      fetch('/api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'update', id: syncId, state: { reference: verse.reference, text: verse.text } }) }).catch(() => {})
     }
 
     try {
@@ -82,23 +118,22 @@ export default function Home() {
     } catch (error) {
       console.error('Error saving verse:', error)
     }
-  }, [])
+  }, [parallelMode, secondaryTranslation, syncId])
 
   const handleSearch = useCallback(async (query: string) => {
-    console.log('handleSearch called with:', query)
     setIsLoading(true)
     try {
-      const response = await fetch(`/api/verses?q=${encodeURIComponent(query)}&type=auto`)
+      // normalize spoken refs
+      const normalized = normalizeSpokenReference(query)
+      const params = new URLSearchParams({ q: normalized, translation })
+      if (searchFilters.testament) params.set('testament', searchFilters.testament)
+      if (searchFilters.book) params.set('book', searchFilters.book)
+      const response = await fetch(`/api/verses?${params.toString()}`)
       const data = await response.json()
-
-      console.log('API response:', data)
-
       if (data.verses && data.verses.length > 0) {
-        console.log('Setting searched verses and selecting first verse:', data.verses[0])
         setSearchedVerses(data.verses)
         await handleVerseSelect(data.verses[0])
       } else {
-        console.log('No verses found, checking local database')
         setSearchedVerses([])
       }
     } catch (error) {
@@ -107,51 +142,51 @@ export default function Home() {
     } finally {
       setIsLoading(false)
     }
-  }, [handleVerseSelect])
+  }, [handleVerseSelect, translation, searchFilters])
+
+  const handleVoice = useCallback((transcript: string) => {
+    const normalized = normalizeSpokenReference(transcript)
+    handleSearch(normalized)
+  }, [handleSearch])
 
   const handleNextVerse = useCallback(async () => {
     if (verseContext) {
       const { book, chapter, verse } = verseContext
-      const response = await fetch(`/api/verses?q=${encodeURIComponent(`${book} ${chapter}:${verse + 1}`)}&type=auto`)
+      const response = await fetch(`/api/verses?q=${encodeURIComponent(`${book} ${chapter}:${verse + 1}`)}&translation=${translation}`)
       const data = await response.json()
       if (data.verses?.length > 0) {
         await handleVerseSelect(data.verses[0])
       }
     }
-  }, [verseContext, handleVerseSelect])
+  }, [verseContext, handleVerseSelect, translation])
 
   const handlePreviousVerse = useCallback(async () => {
     if (verseContext && verseContext.verse > 1) {
       const { book, chapter, verse } = verseContext
-      const response = await fetch(`/api/verses?q=${encodeURIComponent(`${book} ${chapter}:${verse - 1}`)}&type=auto`)
+      const response = await fetch(`/api/verses?q=${encodeURIComponent(`${book} ${chapter}:${verse - 1}`)}&translation=${translation}`)
       const data = await response.json()
       if (data.verses?.length > 0) {
         await handleVerseSelect(data.verses[0])
       }
     }
-  }, [verseContext, handleVerseSelect])
+  }, [verseContext, handleVerseSelect, translation])
 
   const canGoNext = verseContext !== null
   const canGoPrevious = verseContext !== null && verseContext.verse > 1
 
-  // Global shortcut: "/" or Cmd/Ctrl+K to focus search, Esc to close dropdowns
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const el = document.activeElement as HTMLElement | null
-      const isTyping = el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)
-
-      if ((e.key === '/' && !isTyping) || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')) {
-        e.preventDefault()
-        document.getElementById('verse-search')?.focus()
-      }
-      if (e.key === 'Escape') {
-        setMoreOptionsOpen(false)
-        setLanguageDropdownOpen(false)
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
+  // Feature 07: Global keyboard shortcuts via hook
+  useKeyboardShortcuts([
+    { combo: '/', description: 'Focus search', action: () => document.getElementById('verse-search')?.focus() },
+    { combo: 'ctrl+k', description: 'Focus search', action: () => document.getElementById('verse-search')?.focus() },
+    { combo: '?', description: 'Toggle help', action: () => setShowHelp(v => !v) },
+    { combo: 'escape', description: 'Close overlays', action: () => { setMoreOptionsOpen(false); setLanguageDropdownOpen(false); setShowHelp(false) } },
+    { combo: ']', description: 'Next verse', action: () => { if (canGoNext) handleNextVerse() } },
+    { combo: 'n', description: 'Next verse', action: () => { if (canGoNext) handleNextVerse() } },
+    { combo: '[', description: 'Previous verse', action: () => { if (canGoPrevious) handlePreviousVerse() } },
+    { combo: 'p', description: 'Previous verse', action: () => { if (canGoPrevious) handlePreviousVerse() } },
+    { combo: 'j', description: 'Next verse', action: () => { if (canGoNext) handleNextVerse() } },
+    { combo: 'k', description: 'Previous verse', action: () => { if (canGoPrevious) handlePreviousVerse() } },
+  ])
 
   const handleBottomTab = (tab: typeof activeBottomTab) => {
     setActiveBottomTab(tab)
@@ -174,9 +209,17 @@ export default function Home() {
     }
   }
 
+  const createSyncSession = async () => {
+    const res = await fetch('/api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'create' }) })
+    const data = await res.json()
+    if (data.id) { setSyncId(data.id); localStorage.setItem('syncId', data.id) }
+  }
+
   return (
     <>
+    <ServiceWorkerRegister />
     <div className="h-[100dvh] min-h-screen flex flex-col bg-[#f8fafc] dark:bg-[#0a0a0f] overflow-hidden">
+      <OfflineBanner />
       <header role="banner" className="h-14 shrink-0 bg-white dark:bg-zinc-900 border-b border-slate-200 dark:border-zinc-800 px-4 sm:px-6 flex items-center justify-between gap-2 lg:gap-3 relative z-40">
         <div className="flex items-center gap-2.5 shrink-0">
           <div className="flex items-center gap-2.5">
@@ -188,11 +231,26 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="flex-1 flex justify-center max-w-[560px] mx-auto px-2 md:px-4">
-          <SearchBar onSearch={handleSearch} isLoading={isLoading} />
+        <div className="flex-1 flex justify-center max-w-[520px] mx-auto px-2 md:px-4 items-center">
+          <div className="flex-1 min-w-0">
+            <SearchBar onSearch={handleSearch} isLoading={isLoading} />
+          </div>
+          <VoiceSearchButton onTranscript={handleVoice} />
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
+          <div className="hidden lg:flex items-center gap-1 mr-1">
+            <TranslationSelector value={translation} onChange={setTranslation} />
+            <label className="flex items-center gap-1 text-xs ml-1"><input type="checkbox" checked={parallelMode} onChange={e => setParallelMode(e.target.checked)} /> Parallel</label>
+            {parallelMode && <TranslationSelector value={secondaryTranslation} onChange={setSecondaryTranslation} />}
+          </div>
+          <Link
+            href="/analytics"
+            className="hidden lg:inline-flex items-center justify-center w-9 h-9 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+            aria-label="Analytics"
+          >
+            <Monitor className="w-[18px] h-[18px]" />
+          </Link>
           <Link
             href="/settings"
             className="hidden lg:inline-flex items-center justify-center w-9 h-9 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
@@ -215,8 +273,8 @@ export default function Home() {
       {moreOptionsOpen && (
         <>
           <div onClick={() => { setMoreOptionsOpen(false); setLanguageDropdownOpen(false) }} className="fixed inset-0 z-30" aria-hidden="true" />
-          <div className="fixed right-3 top-[56px] w-56 bg-white dark:bg-zinc-900 rounded-xl shadow-lg border border-slate-200 dark:border-zinc-800 z-40 overflow-hidden">
-            <div className="p-1">
+          <div className="fixed right-3 top-[56px] w-64 bg-white dark:bg-zinc-900 rounded-xl shadow-lg border border-slate-200 dark:border-zinc-800 z-40 overflow-hidden">
+            <div className="p-2 space-y-1">
               <div
                 className="px-3 py-2.5 flex items-center justify-between gap-3 rounded-lg hover:bg-slate-50 dark:hover:bg-zinc-800 cursor-pointer transition-colors"
                 onMouseEnter={() => setLanguageDropdownOpen(true)}
@@ -246,6 +304,32 @@ export default function Home() {
                   ))}
                 </div>
               )}
+              <div className="lg:hidden border-t border-slate-100 dark:border-zinc-800 pt-2 space-y-1">
+                <div className="px-2"><TranslationSelector value={translation} onChange={setTranslation} label="Primary" /></div>
+                <label className="flex items-center gap-2 px-2 text-xs"><input type="checkbox" checked={parallelMode} onChange={e => setParallelMode(e.target.checked)} /> Parallel view</label>
+                {parallelMode && <div className="px-2"><TranslationSelector value={secondaryTranslation} onChange={setSecondaryTranslation} label="Secondary" /></div>}
+              </div>
+              <div className="border-t border-slate-100 dark:border-zinc-800 pt-2 space-y-1">
+                <button onClick={() => setShowHelp(true)} className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 dark:hover:bg-zinc-800 text-sm cursor-pointer">Keyboard shortcuts (?)</button>
+                {!syncId ? (
+                  <button onClick={createSyncSession} className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 dark:hover:bg-zinc-800 text-sm cursor-pointer">Start presentation session</button>
+                ) : (
+                  <div className="px-3 py-2 text-xs">
+                    <p className="font-medium">Session {syncId}</p>
+                    <a href={`/display/${syncId}`} target="_blank" className="text-blue-600 underline">Open display</a>
+                    <button onClick={() => { setSyncId(null); localStorage.removeItem('syncId') }} className="ml-2 text-slate-500 cursor-pointer">End</button>
+                  </div>
+                )}
+                <Link href="/analytics" className="block px-3 py-2 rounded-lg hover:bg-slate-50 dark:hover:bg-zinc-800 text-sm">Analytics</Link>
+              </div>
+              <div className="border-t border-slate-100 dark:border-zinc-800 pt-2">
+                <div className="flex gap-1 px-2">
+                  {(['All','Old','New'] as const).map(t => (
+                    <button key={t} onClick={() => setSearchFilters(f => ({ ...f, testament: t === 'All' ? undefined : t }))} className={`flex-1 h-7 rounded-full text-xs font-medium cursor-pointer ${ (searchFilters.testament || 'All') === t ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900' : 'bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400'}`}>{t}</button>
+                  ))}
+                </div>
+                <p className="text-xs text-slate-400 px-3 mt-1">Filter search by testament</p>
+              </div>
               <Link
                 href="/settings"
                 onClick={() => setMoreOptionsOpen(false)}
@@ -277,8 +361,12 @@ export default function Home() {
         />
 
         <main id="main-content" className="flex-1 flex flex-col overflow-hidden min-w-0 pb-[96px] lg:pb-0" tabIndex={-1}>
+          {/* aria live region for screen readers */}
+          <div aria-live="polite" aria-atomic="true" className="sr-only">{selectedVerse ? `${selectedVerse.reference}: ${selectedVerse.text}` : ''}</div>
           <VerseDisplay
             verse={selectedVerse}
+            secondaryVerse={secondaryVerse}
+            parallelMode={parallelMode}
             isLoading={isLoading}
             onNextVerse={handleNextVerse}
             onPreviousVerse={handlePreviousVerse}
@@ -293,7 +381,7 @@ export default function Home() {
           searchedVerses={searchedVerses}
           onSelectVerse={handleVerseSelect}
           onSelectSuggestion={async (reference) => {
-            const response = await fetch(`/api/verses?q=${encodeURIComponent(reference)}&type=auto`)
+            const response = await fetch(`/api/verses?q=${encodeURIComponent(reference)}&translation=${translation}`)
             const data = await response.json()
             if (data.verses?.length > 0) {
               await handleVerseSelect(data.verses[0])
@@ -309,6 +397,7 @@ export default function Home() {
         />
       </div>
     </div>
+    <ShortcutHelpModal open={showHelp} onClose={() => setShowHelp(false)} />
     <MobileBottomNavigation
       activeTab={activeBottomTab}
       onTabChange={handleBottomTab}

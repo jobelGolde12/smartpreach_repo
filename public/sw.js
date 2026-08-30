@@ -1,0 +1,111 @@
+const CACHE_VERSION = 'smartpreach-v2'
+const BIBLE_CACHE = 'smartpreach-bible-v1'
+const APP_CACHE = 'smartpreach-app-v1'
+const APP_ASSETS = ['/', '/settings', '/analytics', '/manifest.json']
+
+// Install: pre-cache app shell
+self.addEventListener('install', (e) => {
+  e.waitUntil(
+    caches.open(APP_CACHE)
+      .then(c => c.addAll(APP_ASSETS))
+      .then(() => self.skipWaiting())
+  )
+})
+
+// Activate: clean old caches
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches.keys().then(keys =>
+      Promise.all(
+        keys.filter(k => k !== APP_CACHE && k !== BIBLE_CACHE).map(k => caches.delete(k))
+      )
+    ).then(() => self.clients.claim())
+  )
+})
+
+// Fetch strategy:
+// - /api/bible-download/* → network-first (for batch downloads)
+// - /api/verses/* → network-first with cache fallback
+// - Static assets → cache-first
+// - Everything else → network-first with cache fallback
+self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url)
+
+  // Skip non-GET requests
+  if (e.request.method !== 'GET') return
+
+  // Bible download endpoint: network-first, store in bible cache
+  if (url.pathname.startsWith('/api/bible-download')) {
+    e.respondWith(
+      fetch(e.request)
+        .then(res => {
+          if (res.ok) {
+            const copy = res.clone()
+            caches.open(BIBLE_CACHE).then(c => c.put(e.request, copy))
+          }
+          return res
+        })
+        .catch(() => caches.match(e.request))
+    )
+    return
+  }
+
+  // Bible API and verse requests: network-first with cache fallback
+  if (url.pathname.startsWith('/api/verses') || url.hostname === 'bible-api.com') {
+    e.respondWith(
+      fetch(e.request)
+        .then(res => {
+          if (res.ok) {
+            const copy = res.clone()
+            caches.open(BIBLE_CACHE).then(c => c.put(e.request, copy))
+          }
+          return res
+        })
+        .catch(() => caches.match(e.request))
+    )
+    return
+  }
+
+  // Static assets (JS, CSS, fonts, images): cache-first
+  if (url.pathname.match(/\.(js|css|woff2|woff|ttf|eot|svg|png|jpg|ico)$/)) {
+    e.respondWith(
+      caches.match(e.request).then(cached =>
+        cached || fetch(e.request).then(res => {
+          if (res.ok) {
+            const copy = res.clone()
+            caches.open(APP_CACHE).then(c => c.put(e.request, copy))
+          }
+          return res
+        })
+      )
+    )
+    return
+  }
+
+  // App pages: network-first with cache fallback
+  e.respondWith(
+    fetch(e.request)
+      .then(res => {
+        if (res.ok && url.pathname.startsWith('/')) {
+          const copy = res.clone()
+          caches.open(APP_CACHE).then(c => c.put(e.request, copy))
+        }
+        return res
+      })
+      .catch(() => caches.match(e.request))
+  )
+})
+
+// Listen for messages from the main thread
+self.addEventListener('message', (e) => {
+  if (e.data && e.data.type === 'SKIP_WAITING') {
+    self.skipWaiting()
+  }
+  if (e.data && e.data.type === 'CLEAR_BIBLE_CACHE') {
+    caches.delete(BIBLE_CACHE).then(() => {
+      self.clients.matchAll().then(clients => {
+        clients.forEach(c => c.postMessage({ type: 'BIBLE_CACHE_CLEARED' }))
+      })
+    })
+  }
+})

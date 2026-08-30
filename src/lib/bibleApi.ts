@@ -18,8 +18,8 @@ export interface BibleResponse {
 
 const BIBLE_API_BASE = 'https://bible-api.com'
 
-export async function fetchVerse(reference: string): Promise<BibleVerse[]> {
-  const response = await fetch(`${BIBLE_API_BASE}/${encodeURIComponent(reference)}?translation=kjv`, {
+export async function fetchVerse(reference: string, translation: string = 'kjv'): Promise<BibleVerse[]> {
+  const response = await fetch(`${BIBLE_API_BASE}/${encodeURIComponent(reference)}?translation=${translation}`, {
     cache: 'no-store',
   })
 
@@ -212,7 +212,7 @@ const KEYWORD_TO_VERSE_MAP: Record<string, BibleVerse[]> = {
   ],
 }
 
-export async function searchByKeyword(keyword: string): Promise<BibleVerse[]> {
+export async function searchByKeyword(keyword: string, translation: string = 'kjv'): Promise<BibleVerse[]> {
   const normalizedKeyword = keyword.toLowerCase().trim()
   
   const matchingVerses = KEYWORD_TO_VERSE_MAP[normalizedKeyword]
@@ -221,7 +221,7 @@ export async function searchByKeyword(keyword: string): Promise<BibleVerse[]> {
   }
 
   try {
-    const response = await fetch(`https://bible-api.com/${encodeURIComponent(keyword)}?translation=kjv`, {
+    const response = await fetch(`https://bible-api.com/${encodeURIComponent(keyword)}?translation=${translation}`, {
       cache: 'no-store',
     })
 
