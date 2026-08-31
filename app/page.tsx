@@ -238,6 +238,8 @@ export default function Home() {
     } else if (tab === 'related') {
       setRightSidebarOpen(true)
       setLeftSidebarOpen(false)
+    } else if (tab === 'settings') {
+      window.location.href = '/settings'
     }
   }
 
