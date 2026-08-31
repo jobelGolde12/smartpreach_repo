@@ -404,6 +404,7 @@ export default function Home() {
             isLoading={isLoading}
             onNextVerse={handleNextVerse}
             onPreviousVerse={handlePreviousVerse}
+            onSearch={handleSearch}
             canGoNext={canGoNext}
             canGoPrevious={canGoPrevious}
             selectedLanguage={selectedLanguage}

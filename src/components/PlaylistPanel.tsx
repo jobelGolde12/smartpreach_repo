@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { createPlaylist, listPlaylists, getPlaylist, addPlaylistItem, removePlaylistItem, deletePlaylist, reorderPlaylistItems } from '@/lib/serverActions'
 import { BibleVerse } from '@/lib/bibleApi'
 import { Plus, Trash2, Play, ChevronUp, ChevronDown } from 'lucide-react'
+import ConfirmDialog from './ConfirmDialog'
 
 export default function PlaylistPanel({ onSelectVerse, currentVerse }: { onSelectVerse: (v: BibleVerse) => void; currentVerse?: BibleVerse | null }) {
   const [playlists, setPlaylists] = useState<unknown[]>([])
@@ -10,6 +11,7 @@ export default function PlaylistPanel({ onSelectVerse, currentVerse }: { onSelec
   const [items, setItems] = useState<unknown[]>([])
   const [idx, setIdx] = useState(0)
   const [title, setTitle] = useState('')
+  const [deleteTarget, setDeleteTarget] = useState<{ id: number; title: string } | null>(null)
 
   const refresh = async () => setPlaylists(await listPlaylists())
   useEffect(() => { refresh() }, [])
@@ -51,7 +53,7 @@ export default function PlaylistPanel({ onSelectVerse, currentVerse }: { onSelec
           {(playlists as { id: number; title: string }[]).map(p => (
             <div key={p.id} onClick={() => setActiveId(p.id)} className={`flex items-center justify-between px-2.5 py-2 rounded-lg border cursor-pointer ${activeId === p.id ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white' : 'bg-white dark:bg-zinc-800 border-slate-200 dark:border-zinc-700'}`}>
               <span className="text-xs font-medium truncate">{p.title}</span>
-              <button onClick={e => { e.stopPropagation(); deletePlaylist(p.id).then(refresh) }} className="ml-2 text-slate-400 hover:text-red-500 cursor-pointer"><Trash2 className="w-3 h-3" /></button>
+              <button onClick={e => { e.stopPropagation(); setDeleteTarget({ id: p.id, title: p.title }) }} className="ml-2 text-slate-400 hover:text-red-500 cursor-pointer"><Trash2 className="w-3 h-3" /></button>
             </div>
           ))}
           {playlists.length === 0 && <p className="text-xs text-slate-500 text-center py-4">No playlists yet.</p>}
@@ -79,6 +81,14 @@ export default function PlaylistPanel({ onSelectVerse, currentVerse }: { onSelec
           </div>
         )}
       </div>
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title="Delete playlist"
+        message={`Delete "${deleteTarget?.title || ''}"? This cannot be undone.`}
+        confirmLabel="Delete"
+        onConfirm={async () => { if (deleteTarget) { await deletePlaylist(deleteTarget.id); setDeleteTarget(null); refresh() } }}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   )
 }

@@ -5,6 +5,7 @@ import { useState, useEffect } from 'react'
 import { BookOpen, Maximize2, Minimize2, ChevronLeft, ChevronRight, Loader2, Heart, ListMusic } from 'lucide-react'
 import { addToFavorites, removeFromFavorites, getFavorites, findVerseIdByReference, listPlaylists, addPlaylistItem } from '@/lib/serverActions'
 import { usePreferences } from './PreferencesProvider'
+import { useToast } from './Toast'
 
 interface VerseDisplayProps {
   verse: BibleVerse | null
@@ -13,6 +14,7 @@ interface VerseDisplayProps {
   isLoading?: boolean
   onNextVerse?: () => void
   onPreviousVerse?: () => void
+  onSearch?: (query: string) => void
   canGoNext?: boolean
   canGoPrevious?: boolean
   selectedLanguage?: string
@@ -27,9 +29,11 @@ export default function VerseDisplay({
   onPreviousVerse,
   canGoNext = false,
   canGoPrevious = false,
+  onSearch,
   selectedLanguage = 'English',
 }: VerseDisplayProps) {
   const { preferences } = usePreferences()
+  const { toast } = useToast()
   const [isModal, setIsModal] = useState(false)
   const [isNavigating, setIsNavigating] = useState(false)
   const [translatedText, setTranslatedText] = useState<string>('')
@@ -131,9 +135,11 @@ export default function VerseDisplay({
       if (isFav) {
         await removeFromFavorites(verseId)
         setIsFavorited(false)
+        toast('Removed from favorites', 'info')
       } else {
         await addToFavorites(verseId)
         setIsFavorited(true)
+        toast('Added to favorites')
       }
     } catch (e) {
       console.error('Favorite toggle failed:', e)
@@ -227,9 +233,13 @@ export default function VerseDisplay({
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
             {['John 3:16', 'love', 'Psalm 23', 'faith'].map((s) => (
-              <span key={s} className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400 border border-slate-200 dark:border-zinc-700">
+              <button
+                key={s}
+                onClick={() => onSearch?.(s)}
+                className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400 border border-slate-200 dark:border-zinc-700 hover:bg-slate-200 dark:hover:bg-zinc-700 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+              >
                 {s}
-              </span>
+              </button>
             ))}
           </div>
         </div>
@@ -295,6 +305,7 @@ export default function VerseDisplay({
                       await addPlaylistItem(p.id, verse.reference, verse.book_name, verse.chapter, verse.verse, verse.text)
                       setAddingToPlaylist(null)
                       setShowPlaylistMenu(false)
+                      toast(`Added to "${p.title}"`)
                     }}
                     className="w-full text-left px-3 py-2 text-xs hover:bg-slate-50 dark:hover:bg-zinc-800 disabled:opacity-50 cursor-pointer"
                   >

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { BibleVerse } from '@/lib/bibleApi'
-import { ChevronLeft, ChevronRight, X, BookOpen, Layout, Settings, FileText, Search, Sparkles, Home, ListMusic, ScrollText } from 'lucide-react'
+import { ChevronLeft, ChevronRight, X, BookOpen, Layout, Settings, Search, Sparkles, Home, ListMusic, ScrollText } from 'lucide-react'
 import BibleNavigatorContent from './BibleNavigatorContent'
 import SermonOutline from './SermonOutline'
 import PlaylistPanel from './PlaylistPanel'
@@ -57,8 +57,6 @@ export default function LeftSidebar({
     { id: 'bible-navigator' as SidebarView, label: 'Bible Navigator', icon: BookOpen, desc: 'Browse books & chapters' },
     { id: 'sermons' as SidebarView, label: 'Sermon Outlines', icon: ScrollText, desc: 'Outlines & notes' },
     { id: 'playlists' as SidebarView, label: 'Playlists / Series', icon: ListMusic, desc: 'Verse sequences' },
-    { id: 'notes' as SidebarView, label: 'Notes', icon: FileText, desc: 'Quick notes' },
-    { id: 'settings' as SidebarView, label: 'Settings', icon: Settings, desc: 'Preferences' },
   ]
 
   const handleMenuClick = (viewId: SidebarView) => {
@@ -174,29 +172,7 @@ export default function LeftSidebar({
 
             {currentView === 'sermons' && <SermonOutline onSelectVerse={(ref) => fetch(`/api/verses?q=${encodeURIComponent(ref)}`).then(r=>r.json()).then(d=> d.verses?.[0] && onSelectVerse(d.verses[0]))} />}
             {currentView === 'playlists' && <PlaylistPanel onSelectVerse={onSelectVerse} currentVerse={null} />}
-            {currentView === 'notes' && (
-              <div className="flex-1 flex items-center justify-center p-6 text-center">
-                <div>
-                  <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-zinc-800 flex items-center justify-center mx-auto mb-3">
-                    <FileText className="w-5 h-5 text-slate-400" />
-                  </div>
-                  <p className="text-sm font-medium text-slate-700 dark:text-zinc-200">Notes</p>
-                  <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">Use Sermon Outlines for structured notes</p>
-                </div>
-              </div>
-            )}
 
-            {currentView === 'settings' && (
-              <div className="flex-1 flex items-center justify-center p-6 text-center">
-                <div>
-                  <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-zinc-800 flex items-center justify-center mx-auto mb-3">
-                    <Settings className="w-5 h-5 text-slate-400" />
-                  </div>
-                  <p className="text-sm font-medium text-slate-700 dark:text-zinc-200">Settings</p>
-                  <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">Open full settings page</p>
-                </div>
-              </div>
-            )}
           </div>
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center gap-2 py-6">
@@ -215,7 +191,7 @@ export default function LeftSidebar({
                 { id: 'home' as const, label: 'Home', icon: Home },
                 { id: 'bible' as const, label: 'Bible', icon: BookOpen },
                 { id: 'search' as const, label: 'Search', icon: Search },
-                { id: 'related' as const, label: 'Study', icon: Sparkles },
+                { id: 'related' as const, label: 'Related', icon: Sparkles },
                 { id: 'settings' as const, label: 'Settings', icon: Settings },
               ] as const
             ).map((item) => {

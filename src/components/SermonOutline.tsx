@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { createSermon, listSermons, getSermonWithPoints, upsertOutlinePoint, deleteSermon, deleteOutlinePoint } from '@/lib/serverActions'
 import { Plus, Trash2, Play } from 'lucide-react'
+import ConfirmDialog from './ConfirmDialog'
 
 export default function SermonOutline({ onSelectVerse }: { onSelectVerse: (ref: string) => void }) {
   const [sermons, setSermons] = useState<unknown[]>([])
@@ -9,6 +10,7 @@ export default function SermonOutline({ onSelectVerse }: { onSelectVerse: (ref: 
   const [points, setPoints] = useState<unknown[]>([])
   const [title, setTitle] = useState('')
   const [presentIdx, setPresentIdx] = useState(0)
+  const [deleteTarget, setDeleteTarget] = useState<{ id: number; title: string } | null>(null)
 
   const refresh = async () => setSermons(await listSermons())
   useEffect(() => { refresh() }, [])
@@ -37,7 +39,7 @@ export default function SermonOutline({ onSelectVerse }: { onSelectVerse: (ref: 
           {(sermons as { id: number; title: string }[]).map(s => (
             <div key={s.id} className={`flex items-center justify-between px-2.5 py-2 rounded-lg border cursor-pointer ${activeId === s.id ? 'bg-slate-900 dark:bg-white border-slate-900 dark:border-white text-white dark:text-slate-900' : 'bg-white dark:bg-zinc-800 border-slate-200 dark:border-zinc-700'}`} onClick={() => setActiveId(s.id)}>
               <span className="text-xs font-medium truncate">{s.title}</span>
-              <button onClick={e => { e.stopPropagation(); deleteSermon(s.id).then(refresh) }} className="ml-2 text-slate-400 hover:text-red-500 cursor-pointer"><Trash2 className="w-3 h-3" /></button>
+              <button onClick={e => { e.stopPropagation(); setDeleteTarget({ id: s.id, title: s.title }) }} className="ml-2 text-slate-400 hover:text-red-500 cursor-pointer"><Trash2 className="w-3 h-3" /></button>
             </div>
           ))}
         </div>
@@ -70,6 +72,14 @@ export default function SermonOutline({ onSelectVerse }: { onSelectVerse: (ref: 
           </div>
         )}
       </div>
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title="Delete sermon outline"
+        message={`Delete "${deleteTarget?.title || ''}"? This cannot be undone.`}
+        confirmLabel="Delete"
+        onConfirm={async () => { if (deleteTarget) { await deleteSermon(deleteTarget.id); setDeleteTarget(null); refresh() } }}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   )
 }

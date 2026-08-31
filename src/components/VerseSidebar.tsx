@@ -589,6 +589,26 @@ export default function VerseSidebar({
               </section>
             )}
 
+            {/* No search results */}
+            {searchedVerses.length === 0 &&
+              !isLoading &&
+              !error &&
+              !currentVerse &&
+              recentVerses.length === 0 &&
+              favorites.length === 0 && (
+                <div className="min-h-[320px] flex flex-col items-center justify-center text-center px-5 py-16">
+                  <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-zinc-800 flex items-center justify-center mb-4">
+                    <Search className="w-6 h-6 text-slate-400 dark:text-zinc-500" />
+                  </div>
+                  <p className="text-sm font-semibold text-slate-800 dark:text-zinc-100 mb-1.5">
+                    Search for a verse
+                  </p>
+                  <p className="max-w-[260px] text-xs leading-relaxed text-slate-500 dark:text-zinc-400">
+                    Type a reference like <span className="font-medium text-slate-700 dark:text-zinc-300">John 3:16</span> or a keyword like <span className="font-medium text-slate-700 dark:text-zinc-300">grace</span> in the search bar above.
+                  </p>
+                </div>
+              )}
+
             {/* Loading AI suggestions */}
             {searchedVerses.length === 0 &&
               isLoading && (

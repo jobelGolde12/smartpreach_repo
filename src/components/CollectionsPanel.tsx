@@ -2,14 +2,18 @@
 import { useEffect, useState } from 'react'
 import { createCollection, listCollections, deleteCollection, addVerseToCollection, removeVerseFromCollection, getVersesByCollection, findVerseIdByReference, tagVerse, getVersesByTag, createPlaylist, addPlaylistItem } from '@/lib/serverActions'
 import { Plus, Trash2, Tag, Play } from 'lucide-react'
+import ConfirmDialog from './ConfirmDialog'
+import { useToast } from './Toast'
 
 export default function CollectionsPanel({ currentReference, onSelectReference }: { currentReference?: string | null; onSelectReference: (ref: string) => void }) {
+  const { toast } = useToast()
   const [collections, setCollections] = useState<unknown[]>([])
   const [activeId, setActiveId] = useState<number | null>(null)
   const [verses, setVerses] = useState<unknown[]>([])
   const [name, setName] = useState('')
   const [tagInput, setTagInput] = useState('')
   const [filterTag, setFilterTag] = useState('')
+  const [deleteTarget, setDeleteTarget] = useState<{ id: number; name: string } | null>(null)
 
   const refresh = async () => setCollections(await listCollections())
   useEffect(() => { refresh() }, [])
@@ -56,7 +60,7 @@ export default function CollectionsPanel({ currentReference, onSelectReference }
         {(collections as { id: number; name: string }[]).map(c => (
           <div key={c.id} onClick={() => setActiveId(c.id)} className={`flex items-center justify-between px-2.5 py-2 rounded-lg border cursor-pointer ${activeId === c.id ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white' : 'bg-white dark:bg-zinc-800 border-slate-200 dark:border-zinc-700'}`}>
             <span className="text-xs font-medium">{c.name}</span>
-            <button onClick={e => { e.stopPropagation(); deleteCollection(c.id).then(refresh) }} className="text-slate-400 hover:text-red-500 cursor-pointer"><Trash2 className="w-3 h-3" /></button>
+            <button onClick={e => { e.stopPropagation(); setDeleteTarget({ id: c.id, name: c.name }) }} className="text-slate-400 hover:text-red-500 cursor-pointer"><Trash2 className="w-3 h-3" /></button>
           </div>
         ))}
         {collections.length === 0 && <p className="text-xs text-slate-500 text-center py-2">No collections yet.</p>}
@@ -66,12 +70,13 @@ export default function CollectionsPanel({ currentReference, onSelectReference }
           <button onClick={addCurrent} disabled={!currentReference} className="w-full h-7 rounded-lg border border-slate-200 dark:border-zinc-600 bg-white dark:bg-zinc-700 text-xs disabled:opacity-40 cursor-pointer">+ Add current verse to collection</button>
           {verses.length > 0 && (
             <button onClick={async () => {
-              const name = (collections as { id: number; name: string }[]).find(c => c.id === activeId)?.name || 'Collection'
-              const r = await createPlaylist(`${name} (from collection)`, 'Created from collection', false)
+              const colName = (collections as { id: number; name: string }[]).find(c => c.id === activeId)?.name || 'Collection'
+              const r = await createPlaylist(`${colName} (from collection)`, 'Created from collection', false)
               if ((r as { id?: number }).id) {
                 for (const v of verses as { reference: string; book: string; chapter: number; verse: number; text: string }[]) {
                   await addPlaylistItem((r as { id: number }).id, v.reference, v.book, v.chapter, v.verse, v.text)
                 }
+                toast(`Playlist created from "${colName}"`)
               }
             }} className="w-full h-7 mt-1 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-medium flex items-center justify-center gap-1 cursor-pointer"><Play className="w-3 h-3" /> Play as playlist</button>
           )}
@@ -97,6 +102,14 @@ export default function CollectionsPanel({ currentReference, onSelectReference }
           <button onClick={filterByTag} className="h-7 px-2 rounded border border-slate-200 dark:border-zinc-600 bg-white dark:bg-zinc-800 text-xs cursor-pointer">Filter</button>
         </div>
       </div>
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title="Delete collection"
+        message={`Delete "${deleteTarget?.name || ''}"? This will remove all verses from this collection.`}
+        confirmLabel="Delete"
+        onConfirm={async () => { if (deleteTarget) { await deleteCollection(deleteTarget.id); setDeleteTarget(null); refresh() } }}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   )
 }

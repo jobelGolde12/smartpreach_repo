@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import PreferencesProvider from "@/components/PreferencesProvider";
+import { ToastProvider } from "@/components/Toast";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -134,7 +135,7 @@ export default function RootLayout({
         >
           Skip to content
         </a>
-        <ThemeProvider><PreferencesProvider>{children}<div aria-live="polite" aria-atomic="true" className="sr-only" id="a11y-announcer" /></PreferencesProvider></ThemeProvider>
+        <ThemeProvider><PreferencesProvider><ToastProvider>{children}<div aria-live="polite" aria-atomic="true" className="sr-only" id="a11y-announcer" /></ToastProvider></PreferencesProvider></ThemeProvider>
       </body>
     </html>
   );
