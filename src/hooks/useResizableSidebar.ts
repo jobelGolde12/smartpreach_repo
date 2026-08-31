@@ -86,7 +86,12 @@ export function useResizableSidebar({
     setWidthRef.current(newWidth)
   }, [])
 
-  const stopDragging = useCallback(() => {
+  const onPointerMove = useCallback((e: PointerEvent) => {
+    e.preventDefault()
+    clampAndSet(e.clientX)
+  }, [clampAndSet])
+
+  const onPointerUp = useCallback(() => {
     setIsDragging(false)
     document.body.style.cursor = ''
     document.body.style.userSelect = ''
@@ -99,16 +104,10 @@ export function useResizableSidebar({
     window.removeEventListener('pointermove', onPointerMove)
     window.removeEventListener('pointerup', onPointerUp)
     window.removeEventListener('pointercancel', onPointerUp)
-  }, [])
+  }, [onPointerMove])
 
-  const onPointerMove = useCallback((e: PointerEvent) => {
-    e.preventDefault()
-    clampAndSet(e.clientX)
-  }, [clampAndSet])
-
-  const onPointerUp = useCallback(() => {
-    stopDragging()
-  }, [stopDragging])
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const stopDragging = onPointerUp
 
   const handlePointerDown = useCallback((e: React.PointerEvent) => {
     if (!enabledRef.current) return

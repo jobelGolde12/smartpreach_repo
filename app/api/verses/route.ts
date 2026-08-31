@@ -121,7 +121,12 @@ export async function GET(request: NextRequest) {
   try {
     const { verses, fromLocal } = await searchAllSources(query, translation, Object.keys(filters).length ? filters : undefined)
 
-    // Fire-and-forget analytics; never await
+    // Structured analytics: search performed
+    logUsageEvent('search_performed', { reference: query, result_count: verses.length, translation, source: fromLocal ? 'local' : 'api' }).catch((err) => {
+      console.error('Failed to log search event:', err)
+    })
+
+    // Legacy search log maintained for backward compatibility
     logSearch(query, verses.length).catch((err) => {
       console.error('Failed to log search:', err)
     })
@@ -166,8 +171,8 @@ export async function POST(request: NextRequest) {
       })
     }
 
-    // Log display event for analytics
-    logUsageEvent('display', { reference: cleanRef, translation: 'kjv' }).catch(() => {})
+    // Log structured event for analytics taxonomy
+    logUsageEvent('verse_displayed', { reference: cleanRef, translation: 'kjv' }).catch(() => {})
 
     return NextResponse.json({ success: true })
   } catch (error) {

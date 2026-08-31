@@ -1,5 +1,5 @@
 'use client'
-import { Mic, MicOff, AlertCircle } from 'lucide-react'
+import { Mic, MicOff } from 'lucide-react'
 import { useCallback } from 'react'
 import { useSpeechRecognition } from '@/hooks/useSpeechRecognition'
 

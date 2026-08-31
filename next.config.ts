@@ -26,6 +26,7 @@ const nextConfig: NextConfig = {
   compress: true,
   poweredByHeader: false,
   reactStrictMode: true,
+  turbopack: {},
   // eslint and typescript checks enforced in CI; keep build fast locally
   async headers() {
     // In development, do NOT send immutable cache headers — they hide HMR updates behind browser cache.

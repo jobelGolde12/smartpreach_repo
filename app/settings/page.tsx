@@ -22,6 +22,7 @@ import { useTheme } from '@/components/ThemeProvider'
 import { usePreferences } from '@/components/PreferencesProvider'
 import MobileBottomNavigation from '@/components/MobileBottomNavigation'
 import ConfirmDialog from '@/components/ConfirmDialog'
+import OfflineDownloadPanel from '@/components/OfflineDownloadPanel'
 
 type Theme = 'light' | 'dark' | 'system'
 
@@ -164,6 +165,10 @@ export default function Settings() {
         {/* Content */}
         <main className="flex-1 max-w-2xl mx-auto w-full px-4 sm:px-6 py-6 pb-[96px] lg:pb-6">
           <div className="space-y-6">
+            <section>
+              <h2 className="text-[11px] font-semibold tracking-widest uppercase text-slate-500 dark:text-zinc-400 mb-2 px-1">Offline Bible</h2>
+              <OfflineDownloadPanel />
+            </section>
             {settingGroups.map((group) => (
               <section key={group.title}>
                 <h2 className="text-[11px] font-semibold tracking-widest uppercase text-slate-500 dark:text-zinc-400 mb-2 px-1">

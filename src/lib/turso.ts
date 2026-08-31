@@ -180,7 +180,7 @@ export async function searchVersesLocally(keyword: string, limit: number = 20) {
     const searchTerm = `%${keyword}%`
 
     const result = await turso.execute({
-      sql: `SELECT * FROM verses
+      sql: `SELECT id, book, chapter, verse, text, translation, reference, displayed_at, created_at FROM verses
             WHERE text LIKE ?
             ORDER BY displayed_at DESC
             LIMIT ?`,

@@ -78,8 +78,7 @@ export async function clearOfflineBible() {
 
 export async function getCacheSizeEstimate(): Promise<string> {
   try {
-    // @ts-ignore StorageManager
-    if (navigator.storage?.estimate) {
+    if ((navigator as unknown as { storage?: { estimate: () => Promise<{ usage?: number }> } }).storage?.estimate) {
       const e = await navigator.storage.estimate()
       const bytes = e.usage || 0
       if (bytes < 1024) return `${bytes} B`

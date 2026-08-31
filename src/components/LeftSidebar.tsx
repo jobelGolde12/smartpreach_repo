@@ -21,15 +21,6 @@ interface LeftSidebarProps {
   onBottomTabChange?: (tab: 'home' | 'bible' | 'search' | 'related' | 'settings') => void
   /** Desktop width in pixels (controlled by parent for resizing) */
   desktopWidth?: number
-  /** Props for the resize handle element */
-  resizeHandleProps?: {
-    onPointerDown: (e: React.PointerEvent) => void
-    onMouseDown?: (e: React.MouseEvent) => void
-    onTouchStart?: (e: React.TouchEvent) => void
-    onDoubleClick: () => void
-    style?: React.CSSProperties
-    className?: string
-  }
 }
 
 type SidebarView = 'menu' | 'bible-navigator' | 'notes' | 'settings' | 'sermons' | 'playlists'
@@ -45,7 +36,6 @@ export default function LeftSidebar({
   activeBottomTab = 'home',
   onBottomTabChange,
   desktopWidth,
-  resizeHandleProps,
 }: LeftSidebarProps) {
   const [currentView, setCurrentView] = useState<SidebarView>('menu')
   const [navViewState, setNavViewState] = useState<'books' | 'chapters' | 'verses'>('books')
@@ -73,11 +63,9 @@ export default function LeftSidebar({
   ]
 
   const handleMenuClick = (viewId: SidebarView) => {
-    setCurrentView((prev) => {
-      const next = prev === viewId ? 'menu' : viewId
-      onViewChange?.(next)
-      return next
-    })
+    const next = currentView === viewId ? 'menu' : viewId
+    setCurrentView(next)
+    onViewChange?.(next)
   }
   const handleBack = () => {
     setCurrentView('menu')
@@ -91,7 +79,7 @@ export default function LeftSidebar({
       <aside
         suppressHydrationWarning
         className={`
-          ${isCollapsed ? 'w-14' : desktopWidth ? 'w-[85vw]' : 'w-[85vw] max-w-[320px] lg:w-[320px]'}
+          ${isCollapsed ? 'w-14' : desktopWidth ? 'w-[85vw] lg:w-auto' : 'w-[85vw] max-w-[320px] lg:w-[320px]'}
           bg-white dark:bg-zinc-900 border-r border-slate-200 dark:border-zinc-800
           flex flex-col shrink-0 transition-all duration-200
           lg:translate-x-0 fixed inset-y-0 left-0 z-50 lg:z-40 lg:static
@@ -260,28 +248,6 @@ export default function LeftSidebar({
           </div>
         )}
       </aside>
-
-      {/* Resize handle — draggable divider between left sidebar and main content, desktop only */}
-      {resizeHandleProps && !isCollapsed && (
-        <div
-          onPointerDown={resizeHandleProps.onPointerDown}
-          onDoubleClick={resizeHandleProps.onDoubleClick}
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="Resize left sidebar. Double-click to reset."
-          title="Drag to resize. Double-click to reset."
-          className={`resize-handle-left hidden lg:block ${resizeHandleProps.className || ''}`}
-          style={{
-            ...resizeHandleProps.style,
-            width: '12px',
-            flexShrink: 0,
-            position: 'relative',
-            zIndex: 41,
-            marginLeft: '-6px',
-            marginRight: '-6px',
-          }}
-        />
-      )}
     </>
   )
 }

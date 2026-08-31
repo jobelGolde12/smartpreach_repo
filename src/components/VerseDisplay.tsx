@@ -1,8 +1,8 @@
 'use client'
 
 import { BibleVerse } from '@/lib/bibleApi'
-import { useState, useEffect } from 'react'
-import { BookOpen, Maximize2, Minimize2, ChevronLeft, ChevronRight, Loader2, Heart, ListMusic } from 'lucide-react'
+import { useState, useEffect, useRef } from 'react'
+import { BookOpen, Maximize2, Minimize2, ChevronLeft, ChevronRight, Loader2, Heart, ListMusic, Copy, Share2, Check } from 'lucide-react'
 import { addToFavorites, removeFromFavorites, getFavorites, findVerseIdByReference, listPlaylists, addPlaylistItem } from '@/lib/serverActions'
 import { usePreferences } from './PreferencesProvider'
 import { useToast } from './Toast'
@@ -44,6 +44,7 @@ export default function VerseDisplay({
   const [showPlaylistMenu, setShowPlaylistMenu] = useState(false)
   const [playlistList, setPlaylistList] = useState<{ id: number; title: string }[]>([])
   const [addingToPlaylist, setAddingToPlaylist] = useState<number | null>(null)
+  const [copied, setCopied] = useState(false)
 
   const translateText = async (text: string, targetLanguage: string) => {
     if (targetLanguage === 'English') return text
@@ -76,6 +77,7 @@ export default function VerseDisplay({
     setTextVisible(true)
   }
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (verse) handleLanguageChange(selectedLanguage)
   }, [selectedLanguage, verse])
@@ -84,15 +86,23 @@ export default function VerseDisplay({
   const isLongText = displayText.length > 520
 
   const fontMod = preferences.fontSize === 'large' ? 1.2 : preferences.fontSize === 'small' ? 0.85 : 1
-  const scaleSize = (base: number) => Math.round(base * fontMod)
-
-  const getFontSizeClass = () => {
+  // Use inline style for dynamic sizing (Tailwind cannot purge dynamic arbitrary values)
+  const getVerseStyle = (): React.CSSProperties => {
     const len = displayText.length
-    if (len > 800) return `text-[${scaleSize(14)}px] sm:text-[${scaleSize(15)}px] md:text-[${scaleSize(17)}px] leading-relaxed`
-    if (len > 550) return `text-[${scaleSize(15)}px] sm:text-[${scaleSize(16)}px] md:text-[${scaleSize(19)}px] leading-relaxed`
-    if (len > 350) return `text-[${scaleSize(17)}px] sm:text-[${scaleSize(18)}px] md:text-[${scaleSize(22)}px] leading-relaxed`
-    if (len > 200) return `text-[${scaleSize(19)}px] sm:text-[${scaleSize(20)}px] md:text-[${scaleSize(26)}px] leading-[1.45]`
-    return `text-[${scaleSize(20)}px] sm:text-[${scaleSize(22)}px] md:text-[${scaleSize(30)}px] leading-[1.4]`
+    let base = 20
+    if (len > 800) base = 15
+    else if (len > 550) base = 16
+    else if (len > 350) base = 18
+    else if (len > 200) base = 20
+    else base = 22
+    // scale and clamp for mobile-friendly
+    const size = Math.round(base * fontMod)
+    return { fontSize: `${size}px`, lineHeight: len > 350 ? '1.6' : '1.45' }
+  }
+  const getVerseClass = () => {
+    const len = displayText.length
+    if (len > 350) return 'leading-relaxed'
+    return 'leading-[1.45]'
   }
 
   const getModalFontSizeClass = () => {
@@ -103,12 +113,18 @@ export default function VerseDisplay({
     return 'text-[22px] sm:text-2xl md:text-3xl lg:text-4xl leading-[1.4]'
   }
 
+  // Cache the last checked favorite reference to avoid redundant DB calls
+  const lastCheckedRef = useRef<string | null>(null)
+
   useEffect(() => {
     const checkFavorite = async () => {
       if (!verse) {
         setIsFavorited(false)
+        lastCheckedRef.current = null
         return
       }
+      if (lastCheckedRef.current === verse.reference) return
+      lastCheckedRef.current = verse.reference
       try {
         const favorites = await getFavorites()
         setIsFavorited(favorites.some((f) => f.reference === verse.reference))
@@ -129,6 +145,7 @@ export default function VerseDisplay({
       const isFav = favorites.some((f) => f.reference === verse.reference)
       const verseId = await findVerseIdByReference(verse.reference)
       if (!verseId) {
+        toast('Save the verse first before favoriting', 'info')
         setIsFavorited(false)
         return
       }
@@ -143,8 +160,41 @@ export default function VerseDisplay({
       }
     } catch (e) {
       console.error('Favorite toggle failed:', e)
+      toast('Failed to update favorite', 'error')
     } finally {
       setFavoriteLoading(false)
+    }
+  }
+
+  const handleCopy = async () => {
+    if (!verse) return
+    const text = `${verse.reference} — "${displayText}"`
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(true)
+      toast('Copied to clipboard')
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      // Fallback for older browsers
+      const ta = document.createElement('textarea')
+      ta.value = text
+      document.body.appendChild(ta)
+      ta.select()
+      document.execCommand('copy')
+      document.body.removeChild(ta)
+      setCopied(true)
+      toast('Copied to clipboard')
+      setTimeout(() => setCopied(false), 2000)
+    }
+  }
+
+  const handleShare = async () => {
+    if (!verse) return
+    const text = `${verse.reference} — "${displayText}"`
+    if (navigator.share) {
+      try { await navigator.share({ title: verse.reference, text }) } catch {}
+    } else {
+      await handleCopy()
     }
   }
 
@@ -264,7 +314,23 @@ export default function VerseDisplay({
         <span className="hidden sm:inline">Previous</span>
       </button>
 
-      <div className="flex items-center gap-2 text-xs">
+      <div className="flex items-center gap-1.5 text-xs">
+        <button
+          onClick={handleCopy}
+          className="inline-flex items-center justify-center w-7 h-7 rounded-full border bg-slate-50 dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white transition-colors cursor-pointer"
+          aria-label="Copy verse"
+          title="Copy verse"
+        >
+          {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+        </button>
+        <button
+          onClick={handleShare}
+          className="inline-flex items-center justify-center w-7 h-7 rounded-full border bg-slate-50 dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white transition-colors cursor-pointer"
+          aria-label="Share verse"
+          title="Share verse"
+        >
+          <Share2 className="w-3.5 h-3.5" />
+        </button>
         <button
           onClick={toggleFavorite}
           disabled={favoriteLoading || !verse}
@@ -435,7 +501,7 @@ export default function VerseDisplay({
             <div className="w-full grid lg:grid-cols-2 gap-6 text-left">
               <div className="relative">
                 <p className="text-[10px] font-semibold tracking-widest uppercase text-slate-400 mb-2">Primary</p>
-                <blockquote className={`font-serif text-slate-900 dark:text-zinc-100 transition-all duration-200 break-words [overflow-wrap:anywhere] ${getFontSizeClass()} ${textVisible ? 'opacity-100' : 'opacity-0'}`}>“{displayText}”</blockquote>
+                <blockquote style={getVerseStyle()} className={`font-serif text-slate-900 dark:text-zinc-100 transition-all duration-200 break-words [overflow-wrap:anywhere] ${getVerseClass()} ${textVisible ? 'opacity-100' : 'opacity-0'}`}>“{displayText}”</blockquote>
               </div>
               <div className="relative border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-zinc-700 pt-4 lg:pt-0 lg:pl-6">
                 <p className="text-[10px] font-semibold tracking-widest uppercase text-slate-400 mb-2">Parallel – {secondaryVerse.reference}</p>
@@ -445,7 +511,8 @@ export default function VerseDisplay({
           ) : (
             <div className="relative w-full">
               <blockquote
-                className={`font-serif text-slate-900 dark:text-zinc-100 transition-all duration-200 break-words [overflow-wrap:anywhere] ${getFontSizeClass()} ${textVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1'} ${isLongText ? 'max-h-[42vh] overflow-y-auto custom-scrollbar pr-1 text-left sm:text-center' : ''}`}
+                style={getVerseStyle()}
+                className={`font-serif text-slate-900 dark:text-zinc-100 transition-all duration-200 break-words [overflow-wrap:anywhere] ${getVerseClass()} ${textVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1'} ${isLongText ? 'max-h-[42vh] overflow-y-auto custom-scrollbar pr-1 text-left sm:text-center' : ''}`}
               >
                 <span className="text-slate-300 dark:text-zinc-600 font-serif mr-1">“</span>
                 {displayText}

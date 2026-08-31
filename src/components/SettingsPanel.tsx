@@ -17,6 +17,7 @@ import {
 import { useTheme } from '@/components/ThemeProvider'
 import { usePreferences } from '@/components/PreferencesProvider'
 import ConfirmDialog from '@/components/ConfirmDialog'
+import OfflineDownloadPanel from '@/components/OfflineDownloadPanel'
 import { useRouter } from 'next/navigation'
 
 type Theme = 'light' | 'dark' | 'system'
@@ -84,6 +85,10 @@ export default function SettingsPanel() {
 
   return (
     <div className="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-5">
+      <section>
+        <h2 className="text-[11px] font-semibold tracking-widest uppercase text-slate-500 dark:text-zinc-400 mb-2 px-1">Offline</h2>
+        <OfflineDownloadPanel />
+      </section>
       {settingGroups.map((group) => (
         <section key={group.title}>
           <h2 className="text-[11px] font-semibold tracking-widest uppercase text-slate-500 dark:text-zinc-400 mb-2 px-1">

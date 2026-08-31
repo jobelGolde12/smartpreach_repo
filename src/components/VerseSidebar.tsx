@@ -36,15 +36,6 @@ interface VerseSidebarProps {
   onSelectVerse?: (verse: BibleVerse) => void
   /** Desktop width in pixels (controlled by parent for resizing) */
   desktopWidth?: number
-  /** Props for the resize handle element */
-  resizeHandleProps?: {
-    onPointerDown: (e: React.PointerEvent) => void
-    onMouseDown?: (e: React.MouseEvent) => void
-    onTouchStart?: (e: React.TouchEvent) => void
-    onDoubleClick: () => void
-    style?: React.CSSProperties
-    className?: string
-  }
 }
 
 export default function VerseSidebar({
@@ -57,7 +48,6 @@ export default function VerseSidebar({
   searchedVerses = [],
   onSelectVerse,
   desktopWidth,
-  resizeHandleProps,
 }: VerseSidebarProps) {
   const [suggestions, setSuggestions] = useState<AiSuggestion[]>([])
   const [isLoading, setIsLoading] = useState(false)
@@ -182,27 +172,6 @@ export default function VerseSidebar({
 
   return (
     <>
-      {/* Draggable divider between main content and right sidebar — must be BEFORE aside so it sits exactly at border */}
-      {resizeHandleProps && !isCollapsed && (
-        <div
-          onPointerDown={resizeHandleProps.onPointerDown}
-          onDoubleClick={resizeHandleProps.onDoubleClick}
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="Resize right sidebar. Double-click to reset."
-          title="Drag to resize. Double-click to reset."
-          className={`resize-handle-right hidden lg:block ${resizeHandleProps.className || ''}`}
-          style={{
-            ...resizeHandleProps.style,
-            width: '12px',
-            flexShrink: 0,
-            position: 'relative',
-            zIndex: 41,
-            marginLeft: '-6px',
-            marginRight: '-6px',
-          }}
-        />
-      )}
       {/* Mobile overlay */}
       {isMobileOpen && (
         <div

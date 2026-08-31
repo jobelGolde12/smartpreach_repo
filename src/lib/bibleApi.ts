@@ -20,7 +20,7 @@ const BIBLE_API_BASE = 'https://bible-api.com'
 
 export async function fetchVerse(reference: string, translation: string = 'kjv'): Promise<BibleVerse[]> {
   const response = await fetch(`${BIBLE_API_BASE}/${encodeURIComponent(reference)}?translation=${translation}`, {
-    cache: 'no-store',
+    next: { revalidate: 300 }, // 5-minute cache for verse references
   })
 
   if (!response.ok) {
@@ -222,7 +222,7 @@ export async function searchByKeyword(keyword: string, translation: string = 'kj
 
   try {
     const response = await fetch(`https://bible-api.com/${encodeURIComponent(keyword)}?translation=${translation}`, {
-      cache: 'no-store',
+      next: { revalidate: 300 },
     })
 
     if (!response.ok) {

@@ -399,7 +399,7 @@ describe('Feature 10: Pastor Analytics Dashboard', () => {
   it('verses POST route logs usage events', async () => {
     const fs = await import('fs')
     const route = fs.readFileSync('app/api/verses/route.ts', 'utf8')
-    expect(route).toContain("logUsageEvent('display'")
+    expect(route).toContain("logUsageEvent('verse_displayed'")
     expect(route).toContain("import { logUsageEvent }")
   })
 

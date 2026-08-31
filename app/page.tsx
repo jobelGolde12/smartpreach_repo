@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
+import { useState, useCallback, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import SearchBar from '@/components/SearchBar'
 import VerseDisplay from '@/components/VerseDisplay'
@@ -70,6 +70,10 @@ export default function Home() {
   const [showHelp, setShowHelp] = useState(false)
   const [syncId, setSyncId] = useState<string | null>(null)
   const [searchFilters, setSearchFilters] = useState<{ testament?: 'Old' | 'New'; book?: string }>({})
+  const [searchError, setSearchError] = useState<string | null>(null)
+  const [lastQuery, setLastQuery] = useState('')
+  const [history, setHistory] = useState<BibleVerse[]>([])
+  const [historyIdx, setHistoryIdx] = useState(-1)
 
   // --- Resizable sidebars (desktop only) ---
   const [isDesktop, setIsDesktop] = useState(false)
@@ -120,13 +124,22 @@ export default function Home() {
   useEffect(() => { localStorage.setItem('secondaryTranslation', secondaryTranslation) }, [secondaryTranslation])
   useEffect(() => { localStorage.setItem('parallelMode', parallelMode ? '1' : '0') }, [parallelMode])
 
-  const handleVerseSelect = useCallback(async (verse: BibleVerse) => {
+  const handleVerseSelect = useCallback(async (verse: BibleVerse, opts?: { skipHistory?: boolean }) => {
     setSelectedVerse(verse)
     setVerseContext({
       book: verse.book_name,
       chapter: verse.chapter,
       verse: verse.verse,
     })
+    if (!opts?.skipHistory) {
+      setHistory(prev => {
+        const next = prev.slice(0, historyIdx + 1)
+        if (next[next.length - 1]?.reference === verse.reference) return prev
+        const updated = [...next, verse].slice(-50)
+        setHistoryIdx(updated.length - 1)
+        return updated
+      })
+    }
     // parallel fetch
     if (parallelMode) {
       try {
@@ -158,27 +171,36 @@ export default function Home() {
     } catch (error) {
       console.error('Error saving verse:', error)
     }
-  }, [parallelMode, secondaryTranslation, syncId])
+  }, [parallelMode, secondaryTranslation, syncId, historyIdx])
 
   const handleSearch = useCallback(async (query: string) => {
     setIsLoading(true)
+    setSearchError(null)
+    setLastQuery(query)
     try {
-      // normalize spoken refs
       const normalized = normalizeSpokenReference(query)
       const params = new URLSearchParams({ q: normalized, translation })
       if (searchFilters.testament) params.set('testament', searchFilters.testament)
       if (searchFilters.book) params.set('book', searchFilters.book)
       const response = await fetch(`/api/verses?${params.toString()}`)
       const data = await response.json()
+      if (!response.ok) {
+        setSearchError(data.error || 'Search failed. Please try again.')
+        setSearchedVerses([])
+        return
+      }
       if (data.verses && data.verses.length > 0) {
         setSearchedVerses(data.verses)
-        await handleVerseSelect(data.verses[0])
+        // Fire-and-forget verse selection to improve perceived search speed
+        handleVerseSelect(data.verses[0]).catch(() => {})
       } else {
         setSearchedVerses([])
+        setSearchError(`No results for "${query}". Try a different keyword or reference like "John 3:16".`)
       }
     } catch (error) {
       console.error('Error searching verses:', error)
       setSearchedVerses([])
+      setSearchError('Network error. Check your connection and try again.')
     } finally {
       setIsLoading(false)
     }
@@ -213,6 +235,23 @@ export default function Home() {
 
   const canGoNext = verseContext !== null
   const canGoPrevious = verseContext !== null && verseContext.verse > 1
+  const canHistoryBack = historyIdx > 0
+  const canHistoryForward = historyIdx >= 0 && historyIdx < history.length - 1
+
+  const handleHistoryBack = useCallback(() => {
+    if (!canHistoryBack) return
+    const nextIdx = historyIdx - 1
+    setHistoryIdx(nextIdx)
+    const v = history[nextIdx]
+    if (v) handleVerseSelect(v, { skipHistory: true })
+  }, [canHistoryBack, history, historyIdx, handleVerseSelect])
+  const handleHistoryForward = useCallback(() => {
+    if (!canHistoryForward) return
+    const nextIdx = historyIdx + 1
+    setHistoryIdx(nextIdx)
+    const v = history[nextIdx]
+    if (v) handleVerseSelect(v, { skipHistory: true })
+  }, [canHistoryForward, history, historyIdx, handleVerseSelect])
 
   // Feature 07: Global keyboard shortcuts via hook
   useKeyboardShortcuts([
@@ -226,6 +265,8 @@ export default function Home() {
     { combo: 'p', description: 'Previous verse', action: () => { if (canGoPrevious) handlePreviousVerse() } },
     { combo: 'j', description: 'Next verse', action: () => { if (canGoNext) handleNextVerse() } },
     { combo: 'k', description: 'Previous verse', action: () => { if (canGoPrevious) handlePreviousVerse() } },
+    { combo: 'alt+ArrowLeft', description: 'Back in history', action: () => { if (canHistoryBack) handleHistoryBack() } },
+    { combo: 'alt+ArrowRight', description: 'Forward in history', action: () => { if (canHistoryForward) handleHistoryForward() } },
   ])
 
   const handleBottomTab = (tab: typeof activeBottomTab) => {
@@ -268,18 +309,18 @@ export default function Home() {
     <ServiceWorkerRegister />
     <div className="h-[100dvh] min-h-screen flex flex-col bg-[#f8fafc] dark:bg-[#0a0a0f] overflow-hidden">
       <OfflineBanner />
-      <header role="banner" className="h-14 shrink-0 bg-white dark:bg-zinc-900 border-b border-slate-200 dark:border-zinc-800 px-4 sm:px-6 flex items-center justify-between gap-2 lg:gap-3 relative z-40">
+      <header role="banner" className="h-14 shrink-0 bg-white dark:bg-zinc-900 border-b border-slate-200 dark:border-zinc-800 px-4 sm:px-6 flex items-center justify-between gap-2 lg:gap-3 relative z-50">
         <div className="flex items-center gap-2.5 shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-slate-900 dark:bg-white flex items-center justify-center shrink-0">
               <BookOpen className="w-4 h-4 text-white dark:text-slate-900" />
             </div>
-            <span className="text-sm font-semibold tracking-tight text-slate-900 dark:text-white hidden sm:inline">SmartPreach</span>
+            <span className="text-sm font-semibold tracking-tight text-slate-900 dark:text-white hidden sm:inline">SmartPreach </span>
             <span className="text-sm font-semibold tracking-tight text-slate-900 dark:text-white sm:hidden">SP</span>
           </div>
         </div>
 
-        <div className="flex-1 flex justify-center max-w-[520px] mx-auto px-2 md:px-4 items-center lg:flex-none lg:w-[25%] lg:max-w-[360px] lg:mx-0 lg:justify-start">
+        <div className="flex-1 flex justify-center max-w-[320px] mx-auto px-2 items-center gap-1.5 lg:absolute lg:left-1/2 lg:-translate-x-1/2 lg:top-1/2 lg:-translate-y-1/2 lg:w-[300px] xl:w-[320px] lg:max-w-[320px] lg:mx-0 lg:flex-none">
           <div className="flex-1 min-w-0">
             <SearchBar onSearch={handleSearch} isLoading={isLoading} />
           </div>
@@ -407,12 +448,25 @@ export default function Home() {
           activeBottomTab={activeBottomTab}
           onBottomTabChange={handleBottomTab}
           desktopWidth={isDesktop && !leftSidebarCollapsed ? leftSidebar.width : undefined}
-          resizeHandleProps={!leftSidebarCollapsed ? leftSidebar.handleProps : undefined}
         />
 
         <main id="main-content" className="flex-1 flex flex-col overflow-hidden min-w-0 pb-[96px] lg:pb-0" tabIndex={-1}>
           {/* aria live region for screen readers */}
           <div aria-live="polite" aria-atomic="true" className="sr-only">{selectedVerse ? `${selectedVerse.reference}: ${selectedVerse.text}` : ''}</div>
+          {searchError && (
+            <div className="mx-4 mt-3 px-3 py-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 flex items-start justify-between gap-3 text-xs" role="alert">
+              <span className="text-amber-800 dark:text-amber-200 leading-relaxed">{searchError}</span>
+              <button onClick={() => lastQuery && handleSearch(lastQuery)} className="shrink-0 h-7 px-3 rounded-md bg-amber-600 hover:bg-amber-700 text-white font-medium transition-colors cursor-pointer">Retry</button>
+            </div>
+          )}
+          {history.length > 1 && selectedVerse && (
+            <div className="mx-4 mt-2 flex items-center gap-1.5 text-xs">
+              <button onClick={handleHistoryBack} disabled={!canHistoryBack} className={`h-7 px-2.5 rounded-md border text-xs font-medium cursor-pointer ${canHistoryBack ? 'bg-white dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-700' : 'bg-slate-50 dark:bg-zinc-800/50 border-transparent text-slate-400 cursor-not-allowed'}`}>← Back</button>
+              <span className="text-slate-400">{historyIdx + 1} / {history.length}</span>
+              <button onClick={handleHistoryForward} disabled={!canHistoryForward} className={`h-7 px-2.5 rounded-md border text-xs font-medium cursor-pointer ${canHistoryForward ? 'bg-white dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-700' : 'bg-slate-50 dark:bg-zinc-800/50 border-transparent text-slate-400 cursor-not-allowed'}`}>Forward →</button>
+              <span className="ml-2 text-slate-400 hidden sm:inline">{history.map(h => h.reference).slice(Math.max(0, historyIdx - 2), historyIdx + 3).join(' · ')}</span>
+            </div>
+          )}
           <VerseDisplay
             verse={selectedVerse}
             secondaryVerse={secondaryVerse}
@@ -446,7 +500,6 @@ export default function Home() {
           isCollapsed={rightSidebarCollapsed}
           onToggleCollapse={() => setRightSidebarCollapsed(!rightSidebarCollapsed)}
           desktopWidth={isDesktop && !rightSidebarCollapsed ? rightSidebar.width : undefined}
-          resizeHandleProps={!rightSidebarCollapsed ? rightSidebar.handleProps : undefined}
         />
       </div>
     </div>

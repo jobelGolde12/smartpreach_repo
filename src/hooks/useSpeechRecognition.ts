@@ -1,5 +1,5 @@
 'use client'
-import { useState, useCallback, useRef, useEffect } from 'react'
+import { useState, useCallback, useRef } from 'react'
 
 type SRInstance = {
   lang: string; interimResults: boolean; continuous: boolean
@@ -12,13 +12,11 @@ type SRInstance = {
 export function useSpeechRecognition(onResult: (transcript: string) => void) {
   const [listening, setListening] = useState(false)
   const [interim, setInterim] = useState('')
-  const [supported, setSupported] = useState(true)
+  const [supported, setSupported] = useState(() => {
+    if (typeof window === 'undefined') return true
+    return !!((window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown }).SpeechRecognition || (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition)
+  })
   const recRef = useRef<SRInstance | null>(null)
-
-  useEffect(() => {
-    const has = !!((window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown }).SpeechRecognition || (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition)
-    setSupported(has)
-  }, [])
 
   const start = useCallback(() => {
     const SR: new () => SRInstance = (window as unknown as { SpeechRecognition?: new() => SRInstance; webkitSpeechRecognition?: new() => SRInstance }).SpeechRecognition || (window as unknown as { webkitSpeechRecognition?: new() => SRInstance }).webkitSpeechRecognition as new() => SRInstance
