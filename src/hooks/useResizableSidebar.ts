@@ -46,14 +46,30 @@ export function useResizableSidebar({
 }: ResizableSidebarOptions): ResizableSidebarReturn {
   const [width, setWidthState] = useState(defaultWidth)
   const [isDragging, setIsDragging] = useState(false)
-  const dragState = useRef({
-    startX: 0,
-    startWidth: 0,
-  })
-  const widthRef = useRef(width)
 
-  // Keep ref in sync
+  // Refs for stable references across renders
+  const widthRef = useRef(width)
+  const dragState = useRef({ startX: 0, startWidth: 0 })
+  const enabledRef = useRef(enabled)
+  const optionsRef = useRef({ direction, minWidth, maxWidth, mainContentMinWidth, oppositeSidebarWidth })
+  const setWidthRef = useRef<(w: number) => void>(() => {})
+
+  // Keep refs in sync with latest values
   widthRef.current = width
+  enabledRef.current = enabled
+  optionsRef.current = { direction, minWidth, maxWidth, mainContentMinWidth, oppositeSidebarWidth }
+
+  // Stable setWidth that always reads latest width from ref
+  const setWidth = useCallback((w: number) => {
+    setWidthState(w)
+    widthRef.current = w
+    try {
+      localStorage.setItem(storageKey, String(w))
+    } catch {
+      // Ignore storage errors
+    }
+  }, [storageKey])
+  setWidthRef.current = setWidth
 
   // Load from localStorage on mount (only if enabled)
   useEffect(() => {
@@ -72,83 +88,72 @@ export function useResizableSidebar({
     }
   }, [enabled, storageKey, minWidth, maxWidth])
 
-  const setWidth = useCallback((w: number) => {
-    setWidthState(w)
-    widthRef.current = w
-    try {
-      localStorage.setItem(storageKey, String(w))
-    } catch {
-      // Ignore storage errors
+  // Global listener functions — stored in refs so handleStop can always remove them
+  const onMouseMoveRef = useRef<(e: MouseEvent) => void>(() => {})
+  const onMouseUpRef = useRef<() => void>(() => {})
+  const onTouchMoveRef = useRef<(e: TouchEvent) => void>(() => {})
+  const onTouchEndRef = useRef<() => void>(() => {})
+
+  // Initialize global listeners once (they read from refs, so they never go stale)
+  useEffect(() => {
+    onMouseMoveRef.current = (e: MouseEvent) => {
+      e.preventDefault()
+      const opts = optionsRef.current
+      const delta = e.clientX - dragState.current.startX
+      const baseWidth = dragState.current.startWidth
+      const effectiveDelta = opts.direction === 'left' ? delta : -delta
+      const viewportWidth = window.innerWidth
+      const calculatedMax = Math.min(
+        opts.maxWidth,
+        viewportWidth - opts.oppositeSidebarWidth - opts.mainContentMinWidth
+      )
+      const newWidth = Math.min(
+        Math.max(opts.minWidth, baseWidth + effectiveDelta),
+        Math.max(opts.minWidth, calculatedMax)
+      )
+      setWidthRef.current(newWidth)
     }
-  }, [storageKey])
 
-  // Shared move handler — works for both mouse and touch
-  const handleMove = useCallback((clientX: number) => {
-    const delta = clientX - dragState.current.startX
-    const baseWidth = dragState.current.startWidth
-
-    // For left sidebar: dragging right (positive delta) increases width
-    // For right sidebar: dragging left (negative delta) increases width
-    const effectiveDelta = direction === 'left' ? delta : -delta
-
-    // Calculate max width considering viewport and opposite sidebar
-    const viewportWidth = window.innerWidth
-    const calculatedMax = Math.min(
-      maxWidth,
-      viewportWidth - oppositeSidebarWidth - mainContentMinWidth
-    )
-
-    const newWidth = Math.min(
-      Math.max(minWidth, baseWidth + effectiveDelta),
-      Math.max(minWidth, calculatedMax)
-    )
-
-    setWidth(newWidth)
-  }, [direction, minWidth, maxWidth, mainContentMinWidth, oppositeSidebarWidth, setWidth])
-
-  const handleMoveRef = useRef(handleMove)
-  handleMoveRef.current = handleMove
-
-  // Shared stop handler
-  const handleStop = useCallback(() => {
-    setIsDragging(false)
-    document.body.style.cursor = ''
-    document.body.style.userSelect = ''
-    document.body.removeAttribute('data-resizing')
-    document.removeEventListener('mousemove', onMouseMoveGlobal)
-    document.removeEventListener('mouseup', onMouseUpGlobal)
-    document.removeEventListener('touchmove', onTouchMoveGlobal)
-    document.removeEventListener('touchend', onTouchEndGlobal)
-    document.removeEventListener('touchcancel', onTouchEndGlobal)
-  }, [])
-
-  const handleStopRef = useRef(handleStop)
-  handleStopRef.current = handleStop
-
-  // Named global handlers so we can remove them properly
-  function onMouseMoveGlobal(e: MouseEvent) {
-    e.preventDefault()
-    handleMoveRef.current(e.clientX)
-  }
-
-  function onMouseUpGlobal() {
-    handleStopRef.current()
-  }
-
-  function onTouchMoveGlobal(e: TouchEvent) {
-    e.preventDefault()
-    if (e.touches.length > 0) {
-      handleMoveRef.current(e.touches[0].clientX)
+    onMouseUpRef.current = () => {
+      setIsDragging(false)
+      document.body.style.cursor = ''
+      document.body.style.userSelect = ''
+      document.body.removeAttribute('data-resizing')
+      document.removeEventListener('mousemove', onMouseMoveRef.current)
+      document.removeEventListener('mouseup', onMouseUpRef.current)
+      document.removeEventListener('touchmove', onTouchMoveRef.current)
+      document.removeEventListener('touchend', onTouchEndRef.current)
+      document.removeEventListener('touchcancel', onTouchEndRef.current)
     }
-  }
 
-  function onTouchEndGlobal() {
-    handleStopRef.current()
-  }
+    onTouchMoveRef.current = (e: TouchEvent) => {
+      e.preventDefault()
+      if (e.touches.length > 0) {
+        const opts = optionsRef.current
+        const delta = e.touches[0].clientX - dragState.current.startX
+        const baseWidth = dragState.current.startWidth
+        const effectiveDelta = opts.direction === 'left' ? delta : -delta
+        const viewportWidth = window.innerWidth
+        const calculatedMax = Math.min(
+          opts.maxWidth,
+          viewportWidth - opts.oppositeSidebarWidth - opts.mainContentMinWidth
+        )
+        const newWidth = Math.min(
+          Math.max(opts.minWidth, baseWidth + effectiveDelta),
+          Math.max(opts.minWidth, calculatedMax)
+        )
+        setWidthRef.current(newWidth)
+      }
+    }
+
+    onTouchEndRef.current = () => {
+      onMouseUpRef.current()
+    }
+  }, []) // Only run once on mount
 
   // Mouse down handler
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
-    if (!enabled) return
+    if (!enabledRef.current) return
     e.preventDefault()
     e.stopPropagation()
 
@@ -162,13 +167,13 @@ export function useResizableSidebar({
       startWidth: widthRef.current,
     }
 
-    document.addEventListener('mousemove', onMouseMoveGlobal)
-    document.addEventListener('mouseup', onMouseUpGlobal)
-  }, [enabled])
+    document.addEventListener('mousemove', onMouseMoveRef.current)
+    document.addEventListener('mouseup', onMouseUpRef.current)
+  }, [])
 
   // Touch start handler
   const handleTouchStart = useCallback((e: React.TouchEvent) => {
-    if (!enabled) return
+    if (!enabledRef.current) return
     e.stopPropagation()
 
     const touch = e.touches[0]
@@ -184,25 +189,25 @@ export function useResizableSidebar({
       startWidth: widthRef.current,
     }
 
-    document.addEventListener('touchmove', onTouchMoveGlobal, { passive: false })
-    document.addEventListener('touchend', onTouchEndGlobal)
-    document.addEventListener('touchcancel', onTouchEndGlobal)
-  }, [enabled])
+    document.addEventListener('touchmove', onTouchMoveRef.current, { passive: false })
+    document.addEventListener('touchend', onTouchEndRef.current)
+    document.addEventListener('touchcancel', onTouchEndRef.current)
+  }, [])
 
   // Double-click to reset to default width
   const handleDoubleClick = useCallback(() => {
-    if (!enabled) return
-    setWidth(defaultWidth)
-  }, [enabled, defaultWidth, setWidth])
+    if (!enabledRef.current) return
+    setWidthRef.current(defaultWidth)
+  }, [defaultWidth])
 
   // Cleanup on unmount
   useEffect(() => {
     return () => {
-      document.removeEventListener('mousemove', onMouseMoveGlobal)
-      document.removeEventListener('mouseup', onMouseUpGlobal)
-      document.removeEventListener('touchmove', onTouchMoveGlobal)
-      document.removeEventListener('touchend', onTouchEndGlobal)
-      document.removeEventListener('touchcancel', onTouchEndGlobal)
+      document.removeEventListener('mousemove', onMouseMoveRef.current)
+      document.removeEventListener('mouseup', onMouseUpRef.current)
+      document.removeEventListener('touchmove', onTouchMoveRef.current)
+      document.removeEventListener('touchend', onTouchEndRef.current)
+      document.removeEventListener('touchcancel', onTouchEndRef.current)
       document.body.removeAttribute('data-resizing')
     }
   }, [])
