@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'smartpreach-v2'
+const CACHE_VERSION = 'smartpreach-v3'
 const BIBLE_CACHE = 'smartpreach-bible-v1'
 const APP_CACHE = 'smartpreach-app-v1'
 const APP_ASSETS = ['/', '/settings', '/analytics', '/manifest.json']
@@ -26,7 +26,7 @@ self.addEventListener('activate', (e) => {
 // Fetch strategy:
 // - /api/bible-download/* → network-first (for batch downloads)
 // - /api/verses/* → network-first with cache fallback
-// - Static assets → cache-first
+// - Static assets → cache-first in production, network-first in development
 // - Everything else → network-first with cache fallback
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url)
@@ -66,7 +66,27 @@ self.addEventListener('fetch', (e) => {
     return
   }
 
-  // Static assets (JS, CSS, fonts, images): cache-first
+  // Detect development mode: if the URL contains hot-reload markers
+  // or the origin is localhost, always go network-first for everything.
+  const isLocalhost = url.hostname === 'localhost' || url.hostname === '127.0.0.1'
+  if (isLocalhost) {
+    // Development: network-first for ALL requests to ensure fast refresh works
+    e.respondWith(
+      fetch(e.request)
+        .then(res => {
+          // Still cache bible data for offline support
+          if (res.ok && url.pathname.startsWith('/api/')) {
+            const copy = res.clone()
+            caches.open(BIBLE_CACHE).then(c => c.put(e.request, copy))
+          }
+          return res
+        })
+        .catch(() => caches.match(e.request))
+    )
+    return
+  }
+
+  // Production: Static assets (JS, CSS, fonts, images): cache-first
   if (url.pathname.match(/\.(js|css|woff2|woff|ttf|eot|svg|png|jpg|ico)$/)) {
     e.respondWith(
       caches.match(e.request).then(cached =>
@@ -82,7 +102,7 @@ self.addEventListener('fetch', (e) => {
     return
   }
 
-  // App pages: network-first with cache fallback
+  // Production: App pages: network-first with cache fallback
   e.respondWith(
     fetch(e.request)
       .then(res => {
