@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback, useEffect, useMemo } from 'react'
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import Link from 'next/link'
 import SearchBar from '@/components/SearchBar'
 import VerseDisplay from '@/components/VerseDisplay'
@@ -16,6 +16,7 @@ import { BibleVerse } from '@/lib/bibleApi'
 import { BookOpen, Settings, Languages, Monitor } from 'lucide-react'
 import { normalizeSpokenReference } from '@/lib/searchEngine'
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts'
+import { useResizableSidebar } from '@/hooks/useResizableSidebar'
 
 function NineDotsIcon({ className }: { className?: string }) {
   return (
@@ -69,6 +70,37 @@ export default function Home() {
   const [showHelp, setShowHelp] = useState(false)
   const [syncId, setSyncId] = useState<string | null>(null)
   const [searchFilters, setSearchFilters] = useState<{ testament?: 'Old' | 'New'; book?: string }>({})
+
+  // --- Resizable sidebars (desktop only) ---
+  const [isDesktop, setIsDesktop] = useState(false)
+  useEffect(() => {
+    const check = () => setIsDesktop(window.innerWidth >= 1024)
+    check()
+    window.addEventListener('resize', check)
+    return () => window.removeEventListener('resize', check)
+  }, [])
+
+  const leftSidebar = useResizableSidebar({
+    defaultWidth: 320,
+    minWidth: 220,
+    maxWidth: 480,
+    direction: 'left',
+    storageKey: 'leftSidebarWidth',
+    enabled: isDesktop && !leftSidebarCollapsed,
+    mainContentMinWidth: 400,
+    oppositeSidebarWidth: rightSidebarCollapsed ? 56 : 320,
+  })
+
+  const rightSidebar = useResizableSidebar({
+    defaultWidth: 320,
+    minWidth: 260,
+    maxWidth: 520,
+    direction: 'right',
+    storageKey: 'rightSidebarWidth',
+    enabled: isDesktop && !rightSidebarCollapsed,
+    mainContentMinWidth: 400,
+    oppositeSidebarWidth: leftSidebarCollapsed ? 56 : leftSidebar.width,
+  })
 
   useEffect(() => {
     setTranslation(localStorage.getItem('translation') || 'kjv')
@@ -358,6 +390,8 @@ export default function Home() {
           onViewChange={(v) => setLeftForcedView(v as typeof leftForcedView)}
           activeBottomTab={activeBottomTab}
           onBottomTabChange={handleBottomTab}
+          desktopWidth={isDesktop && !leftSidebarCollapsed ? leftSidebar.width : undefined}
+          resizeHandleProps={isDesktop && !leftSidebarCollapsed ? leftSidebar.handleProps : undefined}
         />
 
         <main id="main-content" className="flex-1 flex flex-col overflow-hidden min-w-0 pb-[96px] lg:pb-0" tabIndex={-1}>
@@ -394,6 +428,8 @@ export default function Home() {
           }}
           isCollapsed={rightSidebarCollapsed}
           onToggleCollapse={() => setRightSidebarCollapsed(!rightSidebarCollapsed)}
+          desktopWidth={isDesktop && !rightSidebarCollapsed ? rightSidebar.width : undefined}
+          resizeHandleProps={isDesktop && !rightSidebarCollapsed ? rightSidebar.handleProps : undefined}
         />
       </div>
     </div>

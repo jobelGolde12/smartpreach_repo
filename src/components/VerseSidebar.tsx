@@ -32,6 +32,16 @@ interface VerseSidebarProps {
   onToggleCollapse?: () => void
   searchedVerses?: BibleVerse[]
   onSelectVerse?: (verse: BibleVerse) => void
+  /** Desktop width in pixels (controlled by parent for resizing) */
+  desktopWidth?: number
+  /** Props for the resize handle element */
+  resizeHandleProps?: {
+    onMouseDown: (e: React.MouseEvent) => void
+    onTouchStart: (e: React.TouchEvent) => void
+    onDoubleClick: () => void
+    style?: React.CSSProperties
+    className?: string
+  }
 }
 
 export default function VerseSidebar({
@@ -43,6 +53,8 @@ export default function VerseSidebar({
   onToggleCollapse,
   searchedVerses = [],
   onSelectVerse,
+  desktopWidth,
+  resizeHandleProps,
 }: VerseSidebarProps) {
   const [suggestions, setSuggestions] = useState<AiSuggestion[]>([])
   const [isLoading, setIsLoading] = useState(false)
@@ -201,17 +213,27 @@ export default function VerseSidebar({
                 shrink-0
                 flex-none
               `
-              : `
-                w-[88vw]
-                max-w-[420px]
+              : desktopWidth
+                ? `
+                  w-[88vw]
+                  max-w-[420px]
 
-                lg:w-auto
-                lg:max-w-none
-                lg:basis-[20%]
-                lg:shrink-0
-                lg:grow-0
-                lg:min-w-[300px]
-              `
+                  lg:w-auto
+                  lg:max-w-none
+                  lg:shrink-0
+                  lg:grow-0
+                `
+                : `
+                  w-[88vw]
+                  max-w-[420px]
+
+                  lg:w-auto
+                  lg:max-w-none
+                  lg:basis-[20%]
+                  lg:shrink-0
+                  lg:grow-0
+                  lg:min-w-[300px]
+                `
           }
 
           ${
@@ -223,7 +245,9 @@ export default function VerseSidebar({
           pb-[88px]
           lg:pb-0
         `}
+        style={desktopWidth && !isCollapsed ? { width: `${desktopWidth}px` } : undefined}
       >
+
         {/* Header */}
         <div
           className="
@@ -874,6 +898,27 @@ export default function VerseSidebar({
           </div>
         )}
       </aside>
+
+      {/* Resize handle — left edge of right sidebar, desktop only */}
+      {resizeHandleProps && !isCollapsed && (
+        <div
+          onMouseDown={resizeHandleProps.onMouseDown}
+          onTouchStart={resizeHandleProps.onTouchStart}
+          onDoubleClick={resizeHandleProps.onDoubleClick}
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize right sidebar. Double-click to reset."
+          title="Drag to resize. Double-click to reset."
+          className={`resize-handle-right ${resizeHandleProps.className || ''}`}
+          style={{
+            ...resizeHandleProps.style,
+            width: '6px',
+            flexShrink: 0,
+            position: 'relative',
+            zIndex: 41,
+          }}
+        />
+      )}
     </>
   )
 }
