@@ -135,20 +135,20 @@ body {
 }
 .dark .skeleton::after { background: linear-gradient(90deg, transparent, rgba(255,255,255,0.06), transparent); }
 
-/* Resizable sidebar handles */
+/* Resizable sidebar handles — draggable divider between panels */
 .resize-handle-left,
 .resize-handle-right {
   position: relative;
   flex-shrink: 0;
   height: 100%;
   z-index: 41;
-  /* Custom col-resize cursor via inline SVG for consistent cross-browser */
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Crect x='7' y='1' width='2' height='14' rx='1' fill='%2394a3b8'/%3E%3Cpath d='M4 5l-3 3 3 3' fill='none' stroke='%2394a3b8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M12 5l3 3-3 3' fill='none' stroke='%2394a3b8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") 8 8, col-resize;
+  cursor: col-resize;
   touch-action: none;
   -webkit-touch-callout: none;
+  background: transparent;
 }
 
-/* Visual indicator line in the center */
+/* Visual indicator — 1px divider centered in 12px hit area */
 .resize-handle-left::after,
 .resize-handle-right::after {
   content: '';
@@ -157,17 +157,16 @@ body {
   bottom: 0;
   left: 50%;
   transform: translateX(-50%);
-  width: 2px;
+  width: 1px;
   background: transparent;
-  transition: background-color 0.15s ease, width 0.15s ease;
+  transition: background-color 0.15s ease;
   pointer-events: none;
 }
 
-/* Hover: show subtle line */
+/* Hover: show divider line */
 .resize-handle-left:hover::after,
 .resize-handle-right:hover::after {
   background: var(--border-strong, #cbd5e1);
-  width: 2px;
 }
 
 .dark .resize-handle-left:hover::after,
@@ -175,25 +174,29 @@ body {
   background: var(--border-strong, #334155);
 }
 
-/* Hover: brighten the custom cursor */
 .resize-handle-left:hover,
 .resize-handle-right:hover {
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Crect x='7' y='1' width='2' height='14' rx='1' fill='%236366f1'/%3E%3Cpath d='M4 5l-3 3 3 3' fill='none' stroke='%236366f1' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M12 5l3 3-3 3' fill='none' stroke='%236366f1' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") 8 8, col-resize;
+  cursor: col-resize;
+  background: rgba(148, 163, 184, 0.08);
+}
+.dark .resize-handle-left:hover,
+.dark .resize-handle-right:hover {
+  background: rgba(51, 65, 85, 0.2);
 }
 
 /* While dragging — global col-resize cursor + active line */
 body[data-resizing='true'] .resize-handle-left::after,
 body[data-resizing='true'] .resize-handle-right::after {
-  background: var(--primary, #2563eb);
-  width: 3px;
+  background: var(--primary, #2563eb) !important;
+  width: 2px !important;
 }
 
 body[data-resizing='true'] {
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Crect x='7' y='1' width='2' height='14' rx='1' fill='%232563eb'/%3E%3Cpath d='M4 5l-3 3 3 3' fill='none' stroke='%232563eb' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M12 5l3 3-3 3' fill='none' stroke='%232563eb' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") 8 8, col-resize !important;
+  cursor: col-resize !important;
 }
 
 body[data-resizing='true'] * {
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Crect x='7' y='1' width='2' height='14' rx='1' fill='%232563eb'/%3E%3Cpath d='M4 5l-3 3 3 3' fill='none' stroke='%232563eb' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M12 5l3 3-3 3' fill='none' stroke='%232563eb' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") 8 8, col-resize !important;
+  cursor: col-resize !important;
 }
 
 /* Prevent text selection and pointer events on all children during drag */

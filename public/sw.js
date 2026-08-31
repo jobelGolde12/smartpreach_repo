@@ -1,6 +1,6 @@
-const CACHE_VERSION = 'smartpreach-v3'
+const CACHE_VERSION = 'smartpreach-v4'
 const BIBLE_CACHE = 'smartpreach-bible-v1'
-const APP_CACHE = 'smartpreach-app-v1'
+const APP_CACHE = 'smartpreach-app-v4'
 const APP_ASSETS = ['/', '/settings', '/analytics', '/manifest.json']
 
 // Install: pre-cache app shell
@@ -33,6 +33,11 @@ self.addEventListener('fetch', (e) => {
 
   // Skip non-GET requests
   if (e.request.method !== 'GET') return
+
+  // NEVER intercept Next.js HMR / Fast Refresh requests — let them go directly to dev server
+  if (url.pathname.startsWith('/_next/webpack-hmr') || url.pathname.startsWith('/_next/static/webpack') || url.searchParams.has('hmr')) {
+    return
+  }
 
   // Bible download endpoint: network-first, store in bible cache
   if (url.pathname.startsWith('/api/bible-download')) {

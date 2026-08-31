@@ -12,6 +12,8 @@ import {
   Heart,
   History,
   Search,
+  FolderHeart,
+  Layers,
 } from 'lucide-react'
 
 import { BibleVerse } from '@/lib/bibleApi'
@@ -36,8 +38,9 @@ interface VerseSidebarProps {
   desktopWidth?: number
   /** Props for the resize handle element */
   resizeHandleProps?: {
-    onMouseDown: (e: React.MouseEvent) => void
-    onTouchStart: (e: React.TouchEvent) => void
+    onPointerDown: (e: React.PointerEvent) => void
+    onMouseDown?: (e: React.MouseEvent) => void
+    onTouchStart?: (e: React.TouchEvent) => void
     onDoubleClick: () => void
     style?: React.CSSProperties
     className?: string
@@ -65,6 +68,13 @@ export default function VerseSidebar({
 
   const [favorites, setFavorites] = useState<BibleVerse[]>([])
   const [loadingFavorites, setLoadingFavorites] = useState(false)
+
+  const [activeTab, setActiveTab] = useState<'related' | 'collections' | 'saved'>('related')
+
+  // Auto-switch to related when search results appear
+  useEffect(() => {
+    if (searchedVerses.length > 0) setActiveTab('related')
+  }, [searchedVerses.length])
 
   useEffect(() => {
     if (currentVerse?.reference && currentVerse?.text) {
@@ -172,6 +182,27 @@ export default function VerseSidebar({
 
   return (
     <>
+      {/* Draggable divider between main content and right sidebar — must be BEFORE aside so it sits exactly at border */}
+      {resizeHandleProps && !isCollapsed && (
+        <div
+          onPointerDown={resizeHandleProps.onPointerDown}
+          onDoubleClick={resizeHandleProps.onDoubleClick}
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize right sidebar. Double-click to reset."
+          title="Drag to resize. Double-click to reset."
+          className={`resize-handle-right hidden lg:block ${resizeHandleProps.className || ''}`}
+          style={{
+            ...resizeHandleProps.style,
+            width: '12px',
+            flexShrink: 0,
+            position: 'relative',
+            zIndex: 41,
+            marginLeft: '-6px',
+            marginRight: '-6px',
+          }}
+        />
+      )}
       {/* Mobile overlay */}
       {isMobileOpen && (
         <div
@@ -187,6 +218,7 @@ export default function VerseSidebar({
       )}
 
       <aside
+        suppressHydrationWarning
         className={`
           bg-white dark:bg-zinc-900
           border-l border-slate-200 dark:border-zinc-800
@@ -248,267 +280,154 @@ export default function VerseSidebar({
         style={desktopWidth && !isCollapsed ? { width: `${desktopWidth}px` } : undefined}
       >
 
-        {/* Header */}
-        <div
-          className="
-            h-12
-            px-4
-            shrink-0
-            flex items-center justify-between
-            border-b border-slate-200
-            dark:border-zinc-800
-          "
-        >
-          {!isCollapsed ? (
-            <>
-              <h2
-                className="
-                  flex items-center gap-2
-                  text-[13px]
-                  font-semibold
-                  tracking-tight
-                  text-slate-900
-                  dark:text-white
-                "
-              >
-                {searchedVerses.length > 0 ? (
-                  <Search className="w-4 h-4 text-slate-500" />
-                ) : (
+        {/* Header + Tabs */}
+        <div className="shrink-0 border-b border-slate-200 dark:border-zinc-800">
+          <div className="h-12 px-4 flex items-center justify-between">
+            {!isCollapsed ? (
+              <>
+                <h2 className="flex items-center gap-2 text-[13px] font-semibold tracking-tight text-slate-900 dark:text-white">
                   <Network className="w-4 h-4 text-slate-500" />
-                )}
-
-                <span>
-                  {searchedVerses.length > 0
-                    ? 'Search Results'
-                    : 'Related'}
-                </span>
-              </h2>
-
-              <div className="flex items-center gap-1">
-                {onToggleCollapse && (
+                  <span>Library</span>
+                </h2>
+                <div className="flex items-center gap-1">
+                  {onToggleCollapse && (
+                    <button
+                      type="button"
+                      onClick={onToggleCollapse}
+                      className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-500 dark:text-zinc-400 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-zinc-800 dark:hover:text-white transition-colors cursor-pointer"
+                      aria-label="Collapse related sidebar"
+                      title="Collapse sidebar"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={onToggleCollapse}
-                    className="
-                      w-8 h-8
-                      inline-flex items-center justify-center
-                      rounded-lg
-
-                      text-slate-500
-                      dark:text-zinc-400
-
-                      hover:bg-slate-100
-                      hover:text-slate-900
-
-                      dark:hover:bg-zinc-800
-                      dark:hover:text-white
-
-                      transition-colors
-                      cursor-pointer
-                    "
-                    aria-label="Collapse related sidebar"
-                    title="Collapse sidebar"
+                    onClick={onCloseMobile}
+                    className="lg:hidden w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                    aria-label="Close sidebar"
                   >
-                    <ChevronRight className="w-4 h-4" />
+                    <X className="w-4 h-4" />
                   </button>
-                )}
+                </div>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={onToggleCollapse}
+                className="mx-auto w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-500 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                aria-label="Expand related sidebar"
+                title="Expand sidebar"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+            )}
+          </div>
 
-                <button
-                  type="button"
-                  onClick={onCloseMobile}
-                  className="
-                    lg:hidden
-                    w-8 h-8
-                    inline-flex items-center justify-center
-                    rounded-lg
-
-                    text-slate-500
-
-                    hover:bg-slate-100
-                    dark:hover:bg-zinc-800
-
-                    transition-colors
-                    cursor-pointer
-                  "
-                  aria-label="Close sidebar"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </>
-          ) : (
-            <button
-              type="button"
-              onClick={onToggleCollapse}
-              className="
-                mx-auto
-                w-8 h-8
-                inline-flex items-center justify-center
-                rounded-lg
-
-                text-slate-500
-                dark:text-zinc-400
-
-                hover:bg-slate-100
-                dark:hover:bg-zinc-800
-
-                transition-colors
-                cursor-pointer
-              "
-              aria-label="Expand related sidebar"
-              title="Expand sidebar"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
+          {!isCollapsed && (
+            <div role="tablist" aria-label="Right sidebar tabs" className="flex items-stretch gap-0 px-2 pb-0">
+              {([
+                { id: 'related' as const, label: 'Related', icon: Sparkles },
+                { id: 'collections' as const, label: 'Collections', icon: Layers },
+                { id: 'saved' as const, label: 'Saved', icon: Heart },
+              ] as const).map((tab) => {
+                const isActive = activeTab === tab.id
+                const Icon = tab.icon
+                return (
+                  <button
+                    key={tab.id}
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-controls={`panel-${tab.id}`}
+                    id={`tab-${tab.id}`}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`flex-1 flex items-center justify-center gap-1.5 h-9 px-2 text-xs font-medium rounded-t-lg border-b-2 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 dark:focus-visible:ring-white focus-visible:ring-offset-1 ${
+                      isActive
+                        ? 'border-slate-900 dark:border-white text-slate-900 dark:text-white bg-slate-50 dark:bg-zinc-800'
+                        : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-800/50'
+                    }`}
+                  >
+                    <Icon className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-slate-900 dark:text-white' : 'text-slate-400'}`} />
+                    <span className="truncate">{tab.label}</span>
+                  </button>
+                )
+              })}
+            </div>
           )}
         </div>
 
         {!isCollapsed ? (
-          <div
-            className="
-              flex-1
-              min-h-0
-              overflow-y-auto
-              overflow-x-hidden
-              custom-scrollbar
-              p-4
-            "
-          >
-            {/* Collections */}
-            <CollectionsPanel
-              currentReference={currentVerse?.reference || null}
-              onSelectReference={(ref) =>
-                onSelectSuggestion?.(ref)
-              }
-            />
-
-            {/* Favorites */}
-            {showFavorites && (
-              <section className="mt-5">
-                <div className="flex items-center gap-2 px-1 mb-2">
-                  <Heart className="w-3.5 h-3.5 text-slate-400" />
-
-                  <p
-                    className="
-                      text-[11px]
-                      font-semibold
-                      tracking-widest
-                      uppercase
-                      text-slate-500
-                      dark:text-zinc-400
-                    "
-                  >
-                    Favorites
-                  </p>
-                </div>
-
-                <ul className="space-y-1">
-                  {favorites.map((verse) => (
-                    <li key={verse.reference}>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onSelectVerse?.(verse)
-                        }
-                        className="
-                          w-full
-                          text-left
-                          cursor-pointer
-
-                          py-2
-                          px-2.5
-                          rounded-lg
-
-                          hover:bg-slate-50
-                          dark:hover:bg-zinc-800
-
-                          transition-colors
-                        "
-                      >
-                        <span
-                          className="
-                            block truncate
-                            text-xs
-                            font-medium
-                            text-slate-700
-                            dark:text-zinc-300
-                          "
-                        >
-                          {verse.reference}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
+          <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar p-4">
+            {activeTab === 'collections' && (
+              <div id="panel-collections" role="tabpanel" aria-labelledby="tab-collections">
+                <CollectionsPanel
+                  currentReference={currentVerse?.reference || null}
+                  onSelectReference={(ref) => onSelectSuggestion?.(ref)}
+                />
+              </div>
             )}
 
-            {/* Recent verses */}
-            {showRecent && (
-              <section className="mt-5">
-                <div className="flex items-center gap-2 px-1 mb-2">
-                  <History className="w-3.5 h-3.5 text-slate-400" />
-
-                  <p
-                    className="
-                      text-[11px]
-                      font-semibold
-                      tracking-widest
-                      uppercase
-                      text-slate-500
-                      dark:text-zinc-400
-                    "
-                  >
-                    Recent Verses
-                  </p>
-                </div>
-
-                <ul className="space-y-1">
-                  {recentVerses.map((verse) => (
-                    <li
-                      key={`${verse.reference}-${verse.verse}`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onSelectVerse?.(verse)
-                        }
-                        className="
-                          w-full
-                          text-left
-                          cursor-pointer
-
-                          py-2
-                          px-2.5
-                          rounded-lg
-
-                          hover:bg-slate-50
-                          dark:hover:bg-zinc-800
-
-                          transition-colors
-                        "
-                      >
-                        <span
-                          className="
-                            block truncate
-                            text-xs
-                            font-medium
-                            text-slate-700
-                            dark:text-zinc-300
-                          "
-                        >
-                          {verse.reference}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
+            {activeTab === 'saved' && (
+              <div id="panel-saved" role="tabpanel" aria-labelledby="tab-saved" className="space-y-5">
+                {showFavorites && (
+                  <section>
+                    <div className="flex items-center gap-2 px-1 mb-2">
+                      <Heart className="w-3.5 h-3.5 text-slate-400" />
+                      <p className="text-[11px] font-semibold tracking-widest uppercase text-slate-500 dark:text-zinc-400">Favorites</p>
+                    </div>
+                    <ul className="space-y-1">
+                      {favorites.map((verse) => (
+                        <li key={verse.reference}>
+                          <button
+                            type="button"
+                            onClick={() => onSelectVerse?.(verse)}
+                            className="w-full text-left cursor-pointer py-2 px-2.5 rounded-lg hover:bg-slate-50 dark:hover:bg-zinc-800 transition-colors"
+                          >
+                            <span className="block truncate text-xs font-medium text-slate-700 dark:text-zinc-300">{verse.reference}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+                {showRecent && (
+                  <section>
+                    <div className="flex items-center gap-2 px-1 mb-2">
+                      <History className="w-3.5 h-3.5 text-slate-400" />
+                      <p className="text-[11px] font-semibold tracking-widest uppercase text-slate-500 dark:text-zinc-400">Recent Verses</p>
+                    </div>
+                    <ul className="space-y-1">
+                      {recentVerses.map((verse) => (
+                        <li key={`${verse.reference}-${verse.verse}`}>
+                          <button
+                            type="button"
+                            onClick={() => onSelectVerse?.(verse)}
+                            className="w-full text-left cursor-pointer py-2 px-2.5 rounded-lg hover:bg-slate-50 dark:hover:bg-zinc-800 transition-colors"
+                          >
+                            <span className="block truncate text-xs font-medium text-slate-700 dark:text-zinc-300">{verse.reference}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+                {!showFavorites && !showRecent && (
+                  <div className="text-center py-12">
+                    <div className="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-zinc-800 flex items-center justify-center mx-auto mb-3">
+                      <Heart className="w-5 h-5 text-slate-400" />
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-zinc-400">No saved verses yet</p>
+                    <p className="text-xs text-slate-400 mt-1">Favorite verses to see them here</p>
+                  </div>
+                )}
+              </div>
             )}
 
+            {activeTab === 'related' && (
+              <div id="panel-related" role="tabpanel" aria-labelledby="tab-related" className="space-y-2">
             {/* Search results */}
             {searchedVerses.length > 0 && (
-              <section className="space-y-2 mt-5">
+              <section className="space-y-2">
                 <div className="flex items-center gap-2 px-1 mb-2">
                   <Search className="w-3.5 h-3.5 text-slate-400" />
 
@@ -873,6 +792,8 @@ export default function VerseSidebar({
                   </p>
                 </div>
               )}
+              </div>
+            )}
           </div>
         ) : (
           <div
@@ -919,26 +840,7 @@ export default function VerseSidebar({
         )}
       </aside>
 
-      {/* Resize handle — left edge of right sidebar, desktop only */}
-      {resizeHandleProps && !isCollapsed && (
-        <div
-          onMouseDown={resizeHandleProps.onMouseDown}
-          onTouchStart={resizeHandleProps.onTouchStart}
-          onDoubleClick={resizeHandleProps.onDoubleClick}
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="Resize right sidebar. Double-click to reset."
-          title="Drag to resize. Double-click to reset."
-          className={`resize-handle-right ${resizeHandleProps.className || ''}`}
-          style={{
-            ...resizeHandleProps.style,
-            width: '6px',
-            flexShrink: 0,
-            position: 'relative',
-            zIndex: 41,
-          }}
-        />
-      )}
+
     </>
   )
 }

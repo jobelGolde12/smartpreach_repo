@@ -95,7 +95,9 @@ export default function CollectionsPanel({ currentReference, onSelectReference }
         <p className="text-xs font-semibold mb-2 flex items-center gap-1"><Tag className="w-3 h-3" /> Tags</p>
         <div className="flex gap-1">
           <input value={tagInput} onChange={e => setTagInput(e.target.value)} placeholder="Tag current verse" className="flex-1 h-7 px-2 text-xs border border-slate-200 dark:border-zinc-600 rounded bg-white dark:bg-zinc-800" />
-          <button onClick={handleTag} className="h-7 px-2 rounded bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs cursor-pointer">Add</button>
+          <button onClick={handleTag} aria-label="Add tag" title="Add tag" className="h-7 w-7 inline-flex items-center justify-center rounded bg-slate-900 dark:bg-white text-white dark:text-slate-900 cursor-pointer shrink-0 hover:bg-slate-800 dark:hover:bg-zinc-100 transition-colors">
+            <Plus className="w-3.5 h-3.5" />
+          </button>
         </div>
         <div className="flex gap-1 mt-2">
           <input value={filterTag} onChange={e => setFilterTag(e.target.value)} placeholder="Filter by tag" className="flex-1 h-7 px-2 text-xs border border-slate-200 dark:border-zinc-600 rounded bg-white dark:bg-zinc-800" />

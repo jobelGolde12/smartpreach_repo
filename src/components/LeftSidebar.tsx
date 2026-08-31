@@ -2,10 +2,11 @@
 
 import { useState, useEffect } from 'react'
 import { BibleVerse } from '@/lib/bibleApi'
-import { ChevronLeft, ChevronRight, X, BookOpen, Layout, Settings, Search, Sparkles, Home, ListMusic, ScrollText } from 'lucide-react'
+import { ChevronLeft, ChevronRight, X, BookOpen, Layout, Settings, Search, Sparkles, Home, ListMusic, ScrollText, ArrowLeft } from 'lucide-react'
 import BibleNavigatorContent from './BibleNavigatorContent'
 import SermonOutline from './SermonOutline'
 import PlaylistPanel from './PlaylistPanel'
+import SettingsPanel from './SettingsPanel'
 
 interface LeftSidebarProps {
   onSelectVerse: (verse: BibleVerse) => void
@@ -22,8 +23,9 @@ interface LeftSidebarProps {
   desktopWidth?: number
   /** Props for the resize handle element */
   resizeHandleProps?: {
-    onMouseDown: (e: React.MouseEvent) => void
-    onTouchStart: (e: React.TouchEvent) => void
+    onPointerDown: (e: React.PointerEvent) => void
+    onMouseDown?: (e: React.MouseEvent) => void
+    onTouchStart?: (e: React.TouchEvent) => void
     onDoubleClick: () => void
     style?: React.CSSProperties
     className?: string
@@ -51,7 +53,18 @@ export default function LeftSidebar({
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (forcedView) setCurrentView(forcedView)
+    else if (forcedView === null) setCurrentView('menu')
   }, [forcedView])
+
+  const getViewLabel = (view: SidebarView) => {
+    switch (view) {
+      case 'bible-navigator': return 'Bible Navigator'
+      case 'sermons': return 'Sermon Outlines'
+      case 'playlists': return 'Playlists'
+      case 'settings': return 'Settings'
+      default: return 'Menu'
+    }
+  }
 
   const menuItems = [
     { id: 'bible-navigator' as SidebarView, label: 'Bible Navigator', icon: BookOpen, desc: 'Browse books & chapters' },
@@ -76,6 +89,7 @@ export default function LeftSidebar({
       {isMobileOpen && <div className="fixed inset-0 bg-slate-900/30 backdrop-blur-[1px] z-30 lg:hidden" onClick={onCloseMobile} aria-hidden="true" />}
 
       <aside
+        suppressHydrationWarning
         className={`
           ${isCollapsed ? 'w-14' : desktopWidth ? 'w-[85vw]' : 'w-[85vw] max-w-[320px] lg:w-[320px]'}
           bg-white dark:bg-zinc-900 border-r border-slate-200 dark:border-zinc-800
@@ -86,7 +100,7 @@ export default function LeftSidebar({
         `}
         style={desktopWidth && !isCollapsed ? { width: `${desktopWidth}px`, maxWidth: 'none' } : undefined}
       >
-        <div className="h-12 px-3 flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 shrink-0">
+        <div className="h-12 px-3 flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 shrink-0 gap-2">
           {!isCollapsed ? (
             <>
               {currentView === 'menu' ? (
@@ -94,21 +108,36 @@ export default function LeftSidebar({
                   <Layout className="w-3.5 h-3.5 text-slate-500" />
                   Menu
                 </span>
-              ) : onToggleCollapse && currentView === 'bible-navigator' && navViewState === 'books' ? (
+              ) : (
                 <button
                   onClick={handleBack}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer min-w-0"
+                  aria-label={`Back to menu from ${getViewLabel(currentView)}`}
+                  title="Back to menu"
                 >
-                  <ChevronRight className="w-3.5 h-3.5 rotate-180" />
-                  Back to Menu
+                  <span className="w-7 h-7 inline-flex items-center justify-center rounded-md hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors shrink-0">
+                    <ArrowLeft className="w-4 h-4" />
+                  </span>
+                  <span className="hidden sm:inline truncate">Back</span>
+                  <span className="sr-only">Back to menu</span>
                 </button>
-              ) : null}
-              <div className="flex items-center gap-1">
+              )}
+              {currentView !== 'menu' && (
+                <span className="flex items-center gap-1.5 text-[13px] font-semibold tracking-tight text-slate-900 dark:text-white truncate flex-1 justify-center px-1">
+                  {currentView === 'settings' && <Settings className="w-3.5 h-3.5 text-slate-500 shrink-0" />}
+                  {currentView === 'sermons' && <ScrollText className="w-3.5 h-3.5 text-slate-500 shrink-0" />}
+                  {currentView === 'playlists' && <ListMusic className="w-3.5 h-3.5 text-slate-500 shrink-0" />}
+                  {currentView === 'bible-navigator' && navViewState !== 'books' && <BookOpen className="w-3.5 h-3.5 text-slate-500 shrink-0" />}
+                  <span className="truncate hidden sm:inline">{getViewLabel(currentView)}</span>
+                </span>
+              )}
+              <div className="flex items-center gap-1 shrink-0">
                 {onToggleCollapse && (
                   <button
                     onClick={onToggleCollapse}
                     className="w-7 h-7 inline-flex items-center justify-center rounded-md hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-500 hover:text-slate-700 dark:text-zinc-400 transition-colors cursor-pointer"
-                    aria-label="Collapse"
+                    aria-label="Collapse sidebar"
+                    title="Collapse sidebar"
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
@@ -116,7 +145,8 @@ export default function LeftSidebar({
                 <button
                   onClick={onCloseMobile}
                   className="lg:hidden w-7 h-7 inline-flex items-center justify-center rounded-md hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-                  aria-label="Close"
+                  aria-label="Close sidebar"
+                  title="Close sidebar"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -172,6 +202,7 @@ export default function LeftSidebar({
 
             {currentView === 'sermons' && <SermonOutline onSelectVerse={(ref) => fetch(`/api/verses?q=${encodeURIComponent(ref)}`).then(r=>r.json()).then(d=> d.verses?.[0] && onSelectVerse(d.verses[0]))} />}
             {currentView === 'playlists' && <PlaylistPanel onSelectVerse={onSelectVerse} currentVerse={null} />}
+            {currentView === 'settings' && <SettingsPanel />}
 
           </div>
         ) : (
@@ -197,12 +228,26 @@ export default function LeftSidebar({
             ).map((item) => {
               const Icon = item.icon
               const active = activeBottomTab === item.id
+              const isSettingsActive = item.id === 'settings' && currentView === 'settings'
+              const isActiveState = item.id === 'settings' ? isSettingsActive || active : active
+              const handleClick = () => {
+                if (item.id === 'settings') {
+                  const next: SidebarView = currentView === 'settings' ? 'menu' : 'settings'
+                  setCurrentView(next)
+                  onViewChange?.(next)
+                  // keep parent activeBottomTab in sync
+                  onBottomTabChange('settings')
+                  return
+                }
+                onBottomTabChange(item.id)
+              }
               return (
                 <button
                   key={item.id}
-                  onClick={() => onBottomTabChange(item.id)}
+                  onClick={handleClick}
+                  aria-current={isActiveState ? 'page' : undefined}
                   className={`flex items-center gap-3 w-full px-3 py-2 rounded-lg text-sm font-medium transition-all duration-150 text-left cursor-pointer ${
-                    active
+                    isActiveState
                       ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
                       : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800'
                   }`}
@@ -216,23 +261,24 @@ export default function LeftSidebar({
         )}
       </aside>
 
-      {/* Resize handle — right edge of left sidebar, desktop only */}
+      {/* Resize handle — draggable divider between left sidebar and main content, desktop only */}
       {resizeHandleProps && !isCollapsed && (
         <div
-          onMouseDown={resizeHandleProps.onMouseDown}
-          onTouchStart={resizeHandleProps.onTouchStart}
+          onPointerDown={resizeHandleProps.onPointerDown}
           onDoubleClick={resizeHandleProps.onDoubleClick}
           role="separator"
           aria-orientation="vertical"
           aria-label="Resize left sidebar. Double-click to reset."
           title="Drag to resize. Double-click to reset."
-          className={`resize-handle-left ${resizeHandleProps.className || ''}`}
+          className={`resize-handle-left hidden lg:block ${resizeHandleProps.className || ''}`}
           style={{
             ...resizeHandleProps.style,
-            width: '6px',
+            width: '12px',
             flexShrink: 0,
             position: 'relative',
             zIndex: 41,
+            marginLeft: '-6px',
+            marginRight: '-6px',
           }}
         />
       )}

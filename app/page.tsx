@@ -80,6 +80,10 @@ export default function Home() {
     return () => window.removeEventListener('resize', check)
   }, [])
 
+  // Use refs to avoid circular hook dependency for opposite widths
+  const leftWidthRef = useRef(320)
+  const rightWidthRef = useRef(320)
+
   const leftSidebar = useResizableSidebar({
     defaultWidth: 320,
     minWidth: 220,
@@ -88,7 +92,7 @@ export default function Home() {
     storageKey: 'leftSidebarWidth',
     enabled: isDesktop && !leftSidebarCollapsed,
     mainContentMinWidth: 400,
-    oppositeSidebarWidth: rightSidebarCollapsed ? 56 : 320,
+    oppositeSidebarWidth: rightSidebarCollapsed ? 56 : rightWidthRef.current,
   })
 
   const rightSidebar = useResizableSidebar({
@@ -99,8 +103,12 @@ export default function Home() {
     storageKey: 'rightSidebarWidth',
     enabled: isDesktop && !rightSidebarCollapsed,
     mainContentMinWidth: 400,
-    oppositeSidebarWidth: leftSidebarCollapsed ? 56 : leftSidebar.width,
+    oppositeSidebarWidth: leftSidebarCollapsed ? 56 : leftWidthRef.current,
   })
+
+  // Keep refs in sync with actual widths for next render's max calculation
+  useEffect(() => { leftWidthRef.current = leftSidebar.width }, [leftSidebar.width])
+  useEffect(() => { rightWidthRef.current = rightSidebar.width }, [rightSidebar.width])
 
   useEffect(() => {
     setTranslation(localStorage.getItem('translation') || 'kjv')
@@ -239,7 +247,13 @@ export default function Home() {
       setRightSidebarOpen(true)
       setLeftSidebarOpen(false)
     } else if (tab === 'settings') {
-      window.location.href = '/settings'
+      setLeftForcedView('settings')
+      setLeftSidebarOpen(true)
+      setRightSidebarOpen(false)
+      // On mobile, allow direct navigation if user prefers full page; inline panel is also shown
+      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+        // Keep inline panel; uncomment next line to force navigation: window.location.href = '/settings'
+      }
     }
   }
 
@@ -265,7 +279,7 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="flex-1 flex justify-center max-w-[520px] mx-auto px-2 md:px-4 items-center">
+        <div className="flex-1 flex justify-center max-w-[520px] mx-auto px-2 md:px-4 items-center lg:flex-none lg:w-[25%] lg:max-w-[360px] lg:mx-0 lg:justify-start">
           <div className="flex-1 min-w-0">
             <SearchBar onSearch={handleSearch} isLoading={isLoading} />
           </div>
@@ -377,7 +391,7 @@ export default function Home() {
         </>
       )}
 
-      <div className="flex-1 flex overflow-hidden min-w-0">
+      <div className="flex-1 flex overflow-hidden min-w-0" suppressHydrationWarning>
         <LeftSidebar
           onSelectVerse={handleVerseSelect}
           isLoading={isLoading}
@@ -393,7 +407,7 @@ export default function Home() {
           activeBottomTab={activeBottomTab}
           onBottomTabChange={handleBottomTab}
           desktopWidth={isDesktop && !leftSidebarCollapsed ? leftSidebar.width : undefined}
-          resizeHandleProps={isDesktop && !leftSidebarCollapsed ? leftSidebar.handleProps : undefined}
+          resizeHandleProps={!leftSidebarCollapsed ? leftSidebar.handleProps : undefined}
         />
 
         <main id="main-content" className="flex-1 flex flex-col overflow-hidden min-w-0 pb-[96px] lg:pb-0" tabIndex={-1}>
@@ -432,7 +446,7 @@ export default function Home() {
           isCollapsed={rightSidebarCollapsed}
           onToggleCollapse={() => setRightSidebarCollapsed(!rightSidebarCollapsed)}
           desktopWidth={isDesktop && !rightSidebarCollapsed ? rightSidebar.width : undefined}
-          resizeHandleProps={isDesktop && !rightSidebarCollapsed ? rightSidebar.handleProps : undefined}
+          resizeHandleProps={!rightSidebarCollapsed ? rightSidebar.handleProps : undefined}
         />
       </div>
     </div>

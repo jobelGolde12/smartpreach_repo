@@ -3,21 +3,14 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
 
 interface ResizableSidebarOptions {
-  /** Initial width in pixels */
   defaultWidth: number
-  /** Minimum allowed width in pixels */
   minWidth: number
-  /** Maximum allowed width in pixels */
   maxWidth: number
   /** 'left' = dragging right edge increases width; 'right' = dragging left edge increases width */
   direction: 'left' | 'right'
-  /** localStorage key for persistence */
   storageKey: string
-  /** Whether resizing is enabled (false on mobile/tablet) */
   enabled: boolean
-  /** Minimum main content width to maintain */
   mainContentMinWidth?: number
-  /** Opposite sidebar width (to calculate max available space) */
   oppositeSidebarWidth?: number
 }
 
@@ -26,11 +19,13 @@ interface ResizableSidebarReturn {
   setWidth: (w: number) => void
   isDragging: boolean
   handleProps: {
-    onMouseDown: (e: React.MouseEvent) => void
-    onTouchStart: (e: React.TouchEvent) => void
+    onPointerDown: (e: React.PointerEvent) => void
     onDoubleClick: () => void
     style: React.CSSProperties
     className: string
+    // legacy compat
+    onMouseDown?: (e: React.MouseEvent) => void
+    onTouchStart?: (e: React.TouchEvent) => void
   }
 }
 
@@ -47,31 +42,25 @@ export function useResizableSidebar({
   const [width, setWidthState] = useState(defaultWidth)
   const [isDragging, setIsDragging] = useState(false)
 
-  // Refs for stable references across renders
   const widthRef = useRef(width)
   const dragState = useRef({ startX: 0, startWidth: 0 })
   const enabledRef = useRef(enabled)
   const optionsRef = useRef({ direction, minWidth, maxWidth, mainContentMinWidth, oppositeSidebarWidth })
   const setWidthRef = useRef<(w: number) => void>(() => {})
+  const pointerIdRef = useRef<number | null>(null)
+  const handleElRef = useRef<HTMLElement | null>(null)
 
-  // Keep refs in sync with latest values
   widthRef.current = width
   enabledRef.current = enabled
   optionsRef.current = { direction, minWidth, maxWidth, mainContentMinWidth, oppositeSidebarWidth }
 
-  // Stable setWidth that always reads latest width from ref
   const setWidth = useCallback((w: number) => {
     setWidthState(w)
     widthRef.current = w
-    try {
-      localStorage.setItem(storageKey, String(w))
-    } catch {
-      // Ignore storage errors
-    }
+    try { localStorage.setItem(storageKey, String(w)) } catch {}
   }, [storageKey])
   setWidthRef.current = setWidth
 
-  // Load from localStorage on mount (only if enabled)
   useEffect(() => {
     if (!enabled) return
     try {
@@ -83,136 +72,77 @@ export function useResizableSidebar({
           widthRef.current = parsed
         }
       }
-    } catch {
-      // Ignore corrupted storage
-    }
+    } catch {}
   }, [enabled, storageKey, minWidth, maxWidth])
 
-  // Global listener functions — stored in refs so handleStop can always remove them
-  const onMouseMoveRef = useRef<(e: MouseEvent) => void>(() => {})
-  const onMouseUpRef = useRef<() => void>(() => {})
-  const onTouchMoveRef = useRef<(e: TouchEvent) => void>(() => {})
-  const onTouchEndRef = useRef<() => void>(() => {})
+  const clampAndSet = useCallback((clientX: number) => {
+    const opts = optionsRef.current
+    const delta = clientX - dragState.current.startX
+    const baseWidth = dragState.current.startWidth
+    const effectiveDelta = opts.direction === 'left' ? delta : -delta
+    const viewportWidth = window.innerWidth
+    const calculatedMax = Math.min(opts.maxWidth, viewportWidth - opts.oppositeSidebarWidth - opts.mainContentMinWidth)
+    const newWidth = Math.min(Math.max(opts.minWidth, baseWidth + effectiveDelta), Math.max(opts.minWidth, calculatedMax))
+    setWidthRef.current(newWidth)
+  }, [])
 
-  // Initialize global listeners once (they read from refs, so they never go stale)
-  useEffect(() => {
-    onMouseMoveRef.current = (e: MouseEvent) => {
-      e.preventDefault()
-      const opts = optionsRef.current
-      const delta = e.clientX - dragState.current.startX
-      const baseWidth = dragState.current.startWidth
-      const effectiveDelta = opts.direction === 'left' ? delta : -delta
-      const viewportWidth = window.innerWidth
-      const calculatedMax = Math.min(
-        opts.maxWidth,
-        viewportWidth - opts.oppositeSidebarWidth - opts.mainContentMinWidth
-      )
-      const newWidth = Math.min(
-        Math.max(opts.minWidth, baseWidth + effectiveDelta),
-        Math.max(opts.minWidth, calculatedMax)
-      )
-      setWidthRef.current(newWidth)
+  const stopDragging = useCallback(() => {
+    setIsDragging(false)
+    document.body.style.cursor = ''
+    document.body.style.userSelect = ''
+    document.body.removeAttribute('data-resizing')
+    if (handleElRef.current && pointerIdRef.current !== null) {
+      try { handleElRef.current.releasePointerCapture(pointerIdRef.current) } catch {}
     }
+    pointerIdRef.current = null
+    handleElRef.current = null
+    window.removeEventListener('pointermove', onPointerMove)
+    window.removeEventListener('pointerup', onPointerUp)
+    window.removeEventListener('pointercancel', onPointerUp)
+  }, [])
 
-    onMouseUpRef.current = () => {
-      setIsDragging(false)
-      document.body.style.cursor = ''
-      document.body.style.userSelect = ''
-      document.body.removeAttribute('data-resizing')
-      document.removeEventListener('mousemove', onMouseMoveRef.current)
-      document.removeEventListener('mouseup', onMouseUpRef.current)
-      document.removeEventListener('touchmove', onTouchMoveRef.current)
-      document.removeEventListener('touchend', onTouchEndRef.current)
-      document.removeEventListener('touchcancel', onTouchEndRef.current)
-    }
+  const onPointerMove = useCallback((e: PointerEvent) => {
+    e.preventDefault()
+    clampAndSet(e.clientX)
+  }, [clampAndSet])
 
-    onTouchMoveRef.current = (e: TouchEvent) => {
-      e.preventDefault()
-      if (e.touches.length > 0) {
-        const opts = optionsRef.current
-        const delta = e.touches[0].clientX - dragState.current.startX
-        const baseWidth = dragState.current.startWidth
-        const effectiveDelta = opts.direction === 'left' ? delta : -delta
-        const viewportWidth = window.innerWidth
-        const calculatedMax = Math.min(
-          opts.maxWidth,
-          viewportWidth - opts.oppositeSidebarWidth - opts.mainContentMinWidth
-        )
-        const newWidth = Math.min(
-          Math.max(opts.minWidth, baseWidth + effectiveDelta),
-          Math.max(opts.minWidth, calculatedMax)
-        )
-        setWidthRef.current(newWidth)
-      }
-    }
+  const onPointerUp = useCallback(() => {
+    stopDragging()
+  }, [stopDragging])
 
-    onTouchEndRef.current = () => {
-      onMouseUpRef.current()
-    }
-  }, []) // Only run once on mount
-
-  // Mouse down handler
-  const handleMouseDown = useCallback((e: React.MouseEvent) => {
+  const handlePointerDown = useCallback((e: React.PointerEvent) => {
     if (!enabledRef.current) return
+    if (e.button !== 0) return // only primary
     e.preventDefault()
     e.stopPropagation()
-
+    const target = e.currentTarget as HTMLElement
+    handleElRef.current = target
+    pointerIdRef.current = e.pointerId
+    try { target.setPointerCapture(e.pointerId) } catch {}
     setIsDragging(true)
     document.body.style.cursor = 'col-resize'
     document.body.style.userSelect = 'none'
     document.body.setAttribute('data-resizing', 'true')
+    dragState.current = { startX: e.clientX, startWidth: widthRef.current }
+    window.addEventListener('pointermove', onPointerMove)
+    window.addEventListener('pointerup', onPointerUp)
+    window.addEventListener('pointercancel', onPointerUp)
+  }, [onPointerMove, onPointerUp])
 
-    dragState.current = {
-      startX: e.clientX,
-      startWidth: widthRef.current,
-    }
-
-    document.addEventListener('mousemove', onMouseMoveRef.current)
-    document.addEventListener('mouseup', onMouseUpRef.current)
-  }, [])
-
-  // Touch start handler
-  const handleTouchStart = useCallback((e: React.TouchEvent) => {
-    if (!enabledRef.current) return
-    e.stopPropagation()
-
-    const touch = e.touches[0]
-    if (!touch) return
-
-    setIsDragging(true)
-    document.body.style.cursor = 'col-resize'
-    document.body.style.userSelect = 'none'
-    document.body.setAttribute('data-resizing', 'true')
-
-    dragState.current = {
-      startX: touch.clientX,
-      startWidth: widthRef.current,
-    }
-
-    document.addEventListener('touchmove', onTouchMoveRef.current, { passive: false })
-    document.addEventListener('touchend', onTouchEndRef.current)
-    document.addEventListener('touchcancel', onTouchEndRef.current)
-  }, [])
-
-  // Double-click to reset to default width
   const handleDoubleClick = useCallback(() => {
     if (!enabledRef.current) return
     setWidthRef.current(defaultWidth)
   }, [defaultWidth])
 
-  // Cleanup on unmount
   useEffect(() => {
     return () => {
-      document.removeEventListener('mousemove', onMouseMoveRef.current)
-      document.removeEventListener('mouseup', onMouseUpRef.current)
-      document.removeEventListener('touchmove', onTouchMoveRef.current)
-      document.removeEventListener('touchend', onTouchEndRef.current)
-      document.removeEventListener('touchcancel', onTouchEndRef.current)
+      window.removeEventListener('pointermove', onPointerMove)
+      window.removeEventListener('pointerup', onPointerUp)
+      window.removeEventListener('pointercancel', onPointerUp)
       document.body.removeAttribute('data-resizing')
     }
-  }, [])
+  }, [onPointerMove, onPointerUp])
 
-  // Reset width when disabled (mobile/tablet)
   useEffect(() => {
     if (!enabled) {
       setWidthState(defaultWidth)
@@ -225,9 +155,11 @@ export function useResizableSidebar({
     setWidth,
     isDragging,
     handleProps: {
-      onMouseDown: handleMouseDown,
-      onTouchStart: handleTouchStart,
+      onPointerDown: handlePointerDown,
       onDoubleClick: handleDoubleClick,
+      // legacy aliases for any remaining callers
+      onMouseDown: handlePointerDown as unknown as (e: React.MouseEvent) => void,
+      onTouchStart: undefined,
       style: {
         cursor: enabled ? 'col-resize' : undefined,
         touchAction: 'none',

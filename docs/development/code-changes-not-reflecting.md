@@ -42,40 +42,38 @@ Browser displays stale content — changes never appear
 
 ### 1. Service Worker Registration (`src/components/ServiceWorkerRegister.tsx`)
 
-Added a development mode check to skip service worker registration in non-production environments:
+Added a development mode check to skip service worker registration in non-production environments **and actively unregister/clear any stale SW + CacheStorage** left from previous production runs:
 
 ```tsx
 useEffect(() => {
-  // Skip service worker registration in development to prevent
-  // stale cached assets from hiding code changes (hot reload / fast refresh).
-  if (process.env.NODE_ENV !== 'production') return
-
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js').catch(() => {})
+  if (process.env.NODE_ENV !== 'production') {
+    navigator.serviceWorker.getRegistrations?.().then(regs => regs.forEach(r => r.unregister()))
+    caches.keys().then(keys => keys.forEach(k => caches.delete(k)))
+    return
   }
+  navigator.serviceWorker.register('/sw.js').catch(() => {})
 }, [])
 ```
 
 ### 2. Service Worker Fetch Strategy (`public/sw.js`)
 
-Updated the service worker to use **network-first** strategy for all requests when running on localhost:
+- **Never intercept HMR:** `/_next/webpack-hmr` and `/_next/static/webpack` bypass the SW entirely.
+- **Localhost network-first:** `isLocalhost` check uses **network-first** for all requests on `localhost`/`127.0.0.1` so dev bundles are never served from cache.
+- Bumped `CACHE_VERSION` to `v4` (`APP_CACHE` to `v4`) to force cache invalidation.
 
-```javascript
-const isLocalhost = url.hostname === 'localhost' || url.hostname === '127.0.0.1'
-if (isLocalhost) {
-  // Development: network-first for ALL requests to ensure fast refresh works
-  e.respondWith(
-    fetch(e.request)
-      .then(res => { ... })
-      .catch(() => caches.match(e.request))
-  )
-  return
-}
+### 3. Next.js Headers (`next.config.ts`)
+
+Disabled the `Cache-Control: public, max-age=31536000, immutable` header for `js/css/woff2` in development — it caused browsers to keep stale HMR bundles. Now only sent when `NODE_ENV === 'production'`.
+
+### 4. Duplicate Dev Servers & Stale Build Artifacts
+
+Found **two concurrent `next-server` processes** on `:3000` and `:3001` (old production build in `.next` from `next build`). Fixed by:
+```bash
+pkill -9 node; rm -rf .next
 ```
+and ensuring only **one** `npm run dev` is running (verified via `ss -tlnp | grep 3000`).
 
-Bumped `CACHE_VERSION` from `v2` to `v3` to force cache invalidation for existing users.
-
-### 3. Cleared Stale Build Artifacts
+### 5. Cleared Stale Build Artifacts
 
 Removed the stale `.next` directory containing a production build:
 ```bash
@@ -98,8 +96,13 @@ rm -rf .next
 ## Development Commands
 
 ```bash
-# Start development server (recommended)
+# Start development server (recommended) — single instance on :3000
 npm run dev
+
+# If HMR seems stuck or port is busy: clean + restart
+npm run dev:clean   # rm -rf .next && next dev
+# or manually:
+pkill -9 node; rm -rf .next; npm run dev
 
 # Build for production
 npm run build
@@ -112,6 +115,9 @@ npm run start
 
 | File | Change |
 |------|--------|
-| `src/components/ServiceWorkerRegister.tsx` | Skip SW registration in dev mode |
-| `public/sw.js` | Network-first for localhost; bumped cache version |
+| `src/components/ServiceWorkerRegister.tsx` | Skip SW in dev + actively unregister + clear CacheStorage |
+| `public/sw.js` | Bypass HMR, network-first for localhost; bumped to v4 |
+| `next.config.ts` | Disable immutable Cache-Control in development |
+| `package.json` | Added `dev:clean` script |
 | `.next/` | Cleared stale production build artifacts |
+| Dev processes | Ensured single `next dev` instance (killed duplicates on :3000/:3001) |

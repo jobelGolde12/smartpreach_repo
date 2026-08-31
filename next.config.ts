@@ -28,6 +28,15 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   // eslint and typescript checks enforced in CI; keep build fast locally
   async headers() {
+    // In development, do NOT send immutable cache headers — they hide HMR updates behind browser cache.
+    if (process.env.NODE_ENV !== 'production') {
+      return [
+        {
+          source: "/(.*)",
+          headers: securityHeaders,
+        },
+      ];
+    }
     return [
       {
         source: "/(.*)",
