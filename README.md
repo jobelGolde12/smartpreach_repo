@@ -86,7 +86,7 @@ Congregation sees large, readable text
 
 - **Node.js** 18+ (verified with Node 20 in CI)
 - **npm** (or yarn/pnpm/bun)
-- **Turso account** (free tier works) — or use local SQLite for development
+- **Turso account** (free tier works) — required for the database
 
 ## Installation
 
@@ -108,19 +108,13 @@ Edit `.env` with your database credentials (see [Environment Configuration](#env
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `TURSO_DATABASE_URL` | Yes | Turso database URL, or `file:local.db` for local SQLite |
-| `TURSO_AUTH_TOKEN` | No* | Turso auth token (*not needed for local file databases) |
+| `TURSO_DATABASE_URL` | Yes | Turso database URL (`libsql://…`); local file databases are not supported |
+| `TURSO_AUTH_TOKEN` | Yes | Turso auth token |
 | `OLLAMA_URL` | No | Ollama API endpoint (default: `http://localhost:11434/api/generate`) |
 | `OLLAMA_MODEL` | No | Ollama model name (default: `llama3`) |
 | `NEXT_PUBLIC_SITE_URL` | No | Canonical URL for SEO (default: `https://smartpreach.app`) |
 
-**Local development without Turso:**
-
-```env
-TURSO_DATABASE_URL=file:local.db
-```
-
-**With Turso:**
+**Database configuration:**
 
 ```env
 TURSO_DATABASE_URL=libsql://your-database.turso.io
@@ -333,7 +327,7 @@ npm run build
 npm run start      # Starts on port 3000
 ```
 
-Ensure `TURSO_DATABASE_URL` points to a reachable database (not `file:local.db` for production).
+Ensure `TURSO_DATABASE_URL` points to a reachable Turso database and `TURSO_AUTH_TOKEN` is set.
 
 ## Security
 

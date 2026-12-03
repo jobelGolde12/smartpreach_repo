@@ -1,22 +1,35 @@
 import { createClient } from '@libsql/client'
 
-const TURSO_DATABASE_URL = process.env.TURSO_DATABASE_URL || 'file:local.db'
+const TURSO_DATABASE_URL = process.env.TURSO_DATABASE_URL
 const TURSO_AUTH_TOKEN = process.env.TURSO_AUTH_TOKEN
 
 let client: ReturnType<typeof createClient> | null = null
 
 export function getTursoClient() {
-  if (!client) {
-    try {
-      client = createClient({
-        url: TURSO_DATABASE_URL,
-        authToken: TURSO_AUTH_TOKEN,
-      })
-    } catch (error) {
-      console.error('Failed to create Turso client:', error)
-      return null
-    }
+  if (client) return client
+
+  if (!TURSO_DATABASE_URL) {
+    console.error('TURSO_DATABASE_URL is not set. Configure a Turso libsql:// database URL.')
+    return null
   }
+
+  if (TURSO_DATABASE_URL.startsWith('file:')) {
+    console.error(
+      'Local file databases are not supported. Set TURSO_DATABASE_URL to a libsql:// Turso database URL.'
+    )
+    return null
+  }
+
+  try {
+    client = createClient({
+      url: TURSO_DATABASE_URL,
+      authToken: TURSO_AUTH_TOKEN,
+    })
+  } catch (error) {
+    console.error('Failed to create Turso client:', error)
+    return null
+  }
+
   return client
 }
 
