@@ -3,7 +3,7 @@
 import { BibleVerse } from '@/lib/bibleApi'
 import { useState, useEffect, useRef } from 'react'
 import { BookOpen, Maximize2, Minimize2, ChevronLeft, ChevronRight, Loader2, Heart, ListMusic, Copy, Share2, Check } from 'lucide-react'
-import { addToFavorites, removeFromFavorites, getFavorites, findVerseIdByReference, listPlaylists, addPlaylistItem } from '@/lib/serverActions'
+import { addToFavorites, removeFromFavorites, getFavorites, findVerseIdByReference, listPlaylists, addPlaylistItem, saveVerse } from '@/lib/serverActions'
 import { usePreferences } from './PreferencesProvider'
 import { useToast } from './Toast'
 
@@ -143,10 +143,22 @@ export default function VerseDisplay({
     try {
       const favorites = await getFavorites()
       const isFav = favorites.some((f) => f.reference === verse.reference)
-      const verseId = await findVerseIdByReference(verse.reference)
+      let verseId = await findVerseIdByReference(verse.reference)
       if (!verseId) {
-        toast('Save the verse first before favoriting', 'info')
-        setIsFavorited(false)
+        // The display-save request may still be in flight; ensure the verse exists
+        // before creating the favorite instead of failing the interaction.
+        await saveVerse({
+          book: verse.book_name,
+          chapter: verse.chapter,
+          verse: verse.verse,
+          text: verse.text,
+          translation: 'kjv',
+          reference: verse.reference,
+        })
+        verseId = await findVerseIdByReference(verse.reference)
+      }
+      if (!verseId) {
+        toast('Could not save this verse. Please try again.', 'error')
         return
       }
       if (isFav) {

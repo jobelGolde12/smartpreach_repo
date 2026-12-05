@@ -6,6 +6,10 @@ import { Search, Loader2, X, Clock, Trash2 } from 'lucide-react'
 interface SearchBarProps {
   onSearch: (query: string) => void
   isLoading?: boolean
+  /** Error message from the last search — drives the animated warning border. */
+  error?: string | null
+  /** Called when the user clears the query (resets the warning state). */
+  onClear?: () => void
 }
 
 const RECENT_KEY = 'smartpreach-recent-searches'
@@ -29,7 +33,7 @@ function saveRecent(query: string) {
   } catch {}
 }
 
-export default function SearchBar({ onSearch, isLoading }: SearchBarProps) {
+export default function SearchBar({ onSearch, isLoading, error, onClear }: SearchBarProps) {
   const [query, setQuery] = useState('')
   const [focused, setFocused] = useState(false)
   const [recent, setRecent] = useState<string[]>([])
@@ -37,8 +41,26 @@ export default function SearchBar({ onSearch, isLoading }: SearchBarProps) {
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const keepFocusRef = useRef(false)
 
   useEffect(() => { setRecent(loadRecent()) }, [])
+
+  // Never let a background search steal focus from the input.
+  // The input stays enabled while loading; we only restore focus if focus
+  // was dropped entirely (e.g. mobile keyboard dismissal), never if the
+  // user intentionally moved focus somewhere else.
+  useEffect(() => {
+    if (isLoading) {
+      keepFocusRef.current = document.activeElement === inputRef.current
+      return
+    }
+    const active = document.activeElement
+    const focusLost = !active || active === document.body || active === document.documentElement
+    if (keepFocusRef.current && focusLost) {
+      inputRef.current?.focus()
+    }
+    keepFocusRef.current = false
+  }, [isLoading])
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
@@ -85,6 +107,14 @@ export default function SearchBar({ onSearch, isLoading }: SearchBarProps) {
     inputRef.current?.focus()
   }
 
+  const selectSuggestion = (label: string) => {
+    setQuery(label)
+    setHighlight(-1)
+    triggerSearch(label)
+    // Keep the caret in the search field so the user can keep typing.
+    requestAnimationFrame(() => inputRef.current?.focus())
+  }
+
   // Keyboard navigation for the dropdown (recent + popular when empty)
   const dropdownItems = query.trim().length === 0
     ? [...recent.map(r => ({ label: r, type: 'recent' as const })), ...POPULAR_SHORTCUTS.filter(p => !recent.includes(p)).slice(0, 4).map(p => ({ label: p, type: 'popular' as const }))]
@@ -104,13 +134,13 @@ export default function SearchBar({ onSearch, isLoading }: SearchBarProps) {
     } else if (e.key === 'Enter' && highlight >= 0) {
       e.preventDefault()
       const item = dropdownItems[highlight]
-      if (item) { setQuery(item.label); triggerSearch(item.label); setFocused(false); setHighlight(-1) }
+      if (item) { selectSuggestion(item.label); setFocused(false) }
     } else if (e.key === 'Escape') {
       setFocused(false); setHighlight(-1); (e.target as HTMLInputElement).blur()
     }
   }
 
-  const showDropdown = focused && dropdownItems.length > 0 && !isLoading
+  const showDropdown = focused && dropdownItems.length > 0
 
   return (
     <div ref={containerRef} className="w-full min-w-0 relative">
@@ -129,7 +159,6 @@ export default function SearchBar({ onSearch, isLoading }: SearchBarProps) {
               onKeyDown={handleKeyDown}
               placeholder="John 3:16 or grace"
               className="w-full h-9 pl-9 pr-8 text-[13px] sm:text-[13.5px] bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-lg outline-none placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:border-slate-300 dark:focus:border-zinc-600 focus:ring-4 focus:ring-slate-100 dark:focus:ring-zinc-800 transition-all"
-              disabled={isLoading}
               aria-label="Search Bible verses"
               autoComplete="off"
               aria-expanded={showDropdown}
@@ -187,7 +216,8 @@ export default function SearchBar({ onSearch, isLoading }: SearchBarProps) {
                   id={`search-opt-${i}`}
                   role="option"
                   aria-selected={highlight === i}
-                  onClick={() => { setQuery(r); triggerSearch(r); setFocused(false) }}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => selectSuggestion(r)}
                   className={`w-full text-left px-3 py-2 text-[13px] flex items-center gap-2.5 transition-colors cursor-pointer ${highlight === i ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900' : 'hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300'}`}
                 >
                   <Clock className={`w-3.5 h-3.5 shrink-0 ${highlight === i ? 'text-white/70 dark:text-slate-500' : 'text-slate-400'}`} />
@@ -207,7 +237,8 @@ export default function SearchBar({ onSearch, isLoading }: SearchBarProps) {
                 id={`search-opt-${absIdx}`}
                 role="option"
                 aria-selected={highlight === absIdx}
-                onClick={() => { setQuery(p); triggerSearch(p); setFocused(false) }}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => selectSuggestion(p)}
                 className={`w-full text-left px-3 py-2 text-[13px] flex items-center gap-2.5 transition-colors cursor-pointer ${highlight === absIdx ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900' : 'hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-400'}`}
               >
                 <Search className={`w-3.5 h-3.5 shrink-0 ${highlight === absIdx ? 'text-white/70 dark:text-slate-500' : 'text-slate-400'}`} />

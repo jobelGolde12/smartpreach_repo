@@ -108,6 +108,22 @@ body {
   }
 }
 
+/* Animated warning border for the search field (invalid / no results) */
+@keyframes search-warning-pulse {
+  0%, 100% {
+    border-color: #f59e0b;
+    box-shadow: 0 0 0 3px rgb(245 158 11 / 0.18);
+  }
+  50% {
+    border-color: #ef4444;
+    box-shadow: 0 0 0 5px rgb(239 68 68 / 0.12);
+  }
+}
+.search-warning-border {
+  animation: search-warning-pulse 1.2s ease-in-out infinite;
+  border-color: #f59e0b;
+}
+
 /* Utility for vertical text fallback */
 .writing-vertical {
   writing-mode: vertical-rl;

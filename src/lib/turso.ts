@@ -87,6 +87,11 @@ export async function initializeDatabase() {
       CREATE INDEX IF NOT EXISTS idx_verses_text_fts ON verses(text)
     `)
 
+    // Prevent duplicate favorites so INSERT OR IGNORE behaves correctly
+    await db.execute(`
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_favorites_verse ON favorites(verse_id)
+    `)
+
     // Feature 03 – sermons
     await db.execute(`CREATE TABLE IF NOT EXISTS sermons (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -155,6 +160,8 @@ export async function initializeDatabase() {
       tag_id INTEGER,
       PRIMARY KEY (verse_id, tag_id)
     )`)
+    await db.execute(`CREATE INDEX IF NOT EXISTS idx_collection_verses_verse ON collection_verses(verse_id)`)
+    await db.execute(`CREATE INDEX IF NOT EXISTS idx_verse_tags_tag ON verse_tags(tag_id)`)
 
     // Feature 05 – presentation sync
     await db.execute(`CREATE TABLE IF NOT EXISTS presentation_sessions (

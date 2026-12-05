@@ -506,3 +506,34 @@ describe('Cross-feature Integration', () => {
     expect(sidebar).toContain('CollectionsPanel')
   })
 })
+
+// ── Search input focus retention ──
+describe('SearchBar: keeps focus in the search input while typing', () => {
+  it('does not disable the search input while a search is loading', async () => {
+    const fs = await import('fs')
+    const bar = fs.readFileSync('src/components/SearchBar.tsx', 'utf8')
+    // Disabling the input drops focus and closes the mobile keyboard.
+    expect(bar).not.toMatch(/disabled=\{isLoading\}/)
+    expect(bar).not.toMatch(/readOnly=\{isLoading\}/)
+  })
+
+  it('restores focus to the input when it was lost during a search', async () => {
+    const fs = await import('fs')
+    const bar = fs.readFileSync('src/components/SearchBar.tsx', 'utf8')
+    expect(bar).toContain('keepFocusRef')
+    expect(bar).toContain('inputRef.current?.focus()')
+  })
+
+  it('keeps the suggestions dropdown open while loading', async () => {
+    const fs = await import('fs')
+    const bar = fs.readFileSync('src/components/SearchBar.tsx', 'utf8')
+    expect(bar).toContain('const showDropdown = focused && dropdownItems.length > 0')
+  })
+
+  it('prevents suggestion buttons from stealing focus on click', async () => {
+    const fs = await import('fs')
+    const bar = fs.readFileSync('src/components/SearchBar.tsx', 'utf8')
+    expect(bar).toContain('onMouseDown={(e) => e.preventDefault()}')
+    expect(bar).toContain('selectSuggestion')
+  })
+})

@@ -45,7 +45,7 @@ Congregation sees large, readable text
 
 ### Intelligence
 
-- **AI verse suggestions** — optionally integrates with Ollama (local LLM) for contextual verse recommendations; falls back to curated suggestions when unavailable
+- **AI verse suggestions** — optionally integrates with OpenRouter for contextual verse recommendations; the model is configurable and falls back to curated suggestions when unavailable
 - **Ranked search** — full-text search with scoring, phrase matching, and prefix support
 - **Spoken reference parsing** — converts "John three sixteen" to `John 3:16`
 
@@ -80,7 +80,7 @@ Congregation sees large, readable text
 | Icons | lucide-react |
 | Testing | Vitest |
 | Linting | ESLint 9 (Next.js core-web-vitals + TypeScript) |
-| AI (optional) | Ollama (llama3 or compatible model) |
+| AI (optional) | OpenRouter (configurable model) |
 
 ## Requirements
 
@@ -110,8 +110,8 @@ Edit `.env` with your database credentials (see [Environment Configuration](#env
 |----------|----------|-------------|
 | `TURSO_DATABASE_URL` | Yes | Turso database URL (`libsql://…`); local file databases are not supported |
 | `TURSO_AUTH_TOKEN` | Yes | Turso auth token |
-| `OLLAMA_URL` | No | Ollama API endpoint (default: `http://localhost:11434/api/generate`) |
-| `OLLAMA_MODEL` | No | Ollama model name (default: `llama3`) |
+| `OPENROUTER_API_KEY` | No | OpenRouter API key; AI suggestions fall back to curated results when unset |
+| `OPENROUTER_MODEL` | No | Any OpenRouter model ID (default: `openai/gpt-4o-mini`) |
 | `NEXT_PUBLIC_SITE_URL` | No | Canonical URL for SEO (default: `https://smartpreach.app`) |
 
 **Database configuration:**
@@ -122,6 +122,17 @@ TURSO_AUTH_TOKEN=your-token
 ```
 
 Get Turso credentials at [turso.tech](https://turso.tech) (free tier available).
+
+### Database schema and starter data
+
+Apply the schema and seed the starter KJV verses (both commands are idempotent and non-destructive):
+
+```bash
+npm run db:schema
+npm run db:seed
+```
+
+The schema lives in `scripts/turso/schema.sql` and the seed data in `scripts/turso/seed.sql`. The app also creates any missing tables on first request.
 
 ## Running the Project
 

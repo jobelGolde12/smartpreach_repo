@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   ArrowLeft,
   LogOut,
@@ -8,13 +8,12 @@ import {
   HardDrive,
   Keyboard,
   Mic,
-  Bell,
   Shield,
   ChevronRight,
   Monitor,
-  Globe,
   BookOpen,
   Info,
+  X,
 } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -23,6 +22,9 @@ import { usePreferences } from '@/components/PreferencesProvider'
 import MobileBottomNavigation from '@/components/MobileBottomNavigation'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import OfflineDownloadPanel from '@/components/OfflineDownloadPanel'
+import ShortcutHelpModal from '@/components/ShortcutHelpModal'
+import { useToast } from '@/components/Toast'
+import { clearOfflineBible } from '@/lib/offlineBible'
 
 type Theme = 'light' | 'dark' | 'system'
 
@@ -31,23 +33,88 @@ interface SettingItem {
   icon: typeof Palette
   label: string
   description: string
-  href?: string
-  action?: () => void
+  onSelect: () => void
   destructive?: boolean
+}
+
+function InfoDialog({
+  open,
+  title,
+  onClose,
+  children,
+}: {
+  open: boolean
+  title: string
+  onClose: () => void
+  children: React.ReactNode
+}) {
+  useEffect(() => {
+    if (!open) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [open, onClose])
+
+  if (!open) return null
+
+  return (
+    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="settings-dialog-title">
+      <div className="absolute inset-0 bg-slate-900/40" onClick={onClose} aria-hidden="true" />
+      <div className="relative bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800 w-full max-w-md p-5 shadow-xl">
+        <div className="flex items-center justify-between gap-3 mb-3">
+          <h2 id="settings-dialog-title" className="text-sm font-semibold text-slate-900 dark:text-white">{title}</h2>
+          <button onClick={onClose} className="w-7 h-7 rounded-md hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center justify-center cursor-pointer" aria-label="Close">
+            <X className="w-4 h-4 text-slate-500" />
+          </button>
+        </div>
+        <div className="text-xs leading-relaxed text-slate-600 dark:text-zinc-400 space-y-3">
+          {children}
+        </div>
+      </div>
+    </div>
+  )
 }
 
 export default function Settings() {
   const router = useRouter()
   const { theme, setTheme } = useTheme()
   const { preferences, setPreferences } = usePreferences()
+  const { toast } = useToast()
   const [showClearConfirm, setShowClearConfirm] = useState(false)
+  const [showShortcuts, setShowShortcuts] = useState(false)
+  const [showVoice, setShowVoice] = useState(false)
+  const [showPrivacy, setShowPrivacy] = useState(false)
+  const [showAbout, setShowAbout] = useState(false)
+  const [clearing, setClearing] = useState(false)
 
   if (theme === undefined) return null
 
-  const handleClearData = () => {
-    localStorage.clear()
-    setShowClearConfirm(false)
-    router.push('/')
+  const scrollToOffline = () => {
+    document.getElementById('offline')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  const handleClearData = async () => {
+    setClearing(true)
+    try {
+      localStorage.clear()
+      await clearOfflineBible()
+      if ('caches' in window) {
+        const keys = await caches.keys()
+        await Promise.all(keys.filter(k => k.includes('smartpreach') || k.includes('bible')).map(k => caches.delete(k)))
+      }
+      if (navigator.serviceWorker?.controller) {
+        navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_BIBLE_CACHE' })
+      }
+      setShowClearConfirm(false)
+      toast('Local data cleared', 'info')
+      setTimeout(() => window.location.assign('/'), 400)
+    } catch {
+      toast('Could not clear all local data. Please try again.', 'error')
+    } finally {
+      setClearing(false)
+    }
   }
 
   const settingGroups = [
@@ -59,7 +126,7 @@ export default function Settings() {
           icon: Palette,
           label: 'Appearance',
           description: `Current: ${theme === 'system' ? 'System default' : theme === 'dark' ? 'Dark mode' : 'Light mode'}`,
-          action: () => {
+          onSelect: () => {
             const next = theme === 'light' ? 'dark' : theme === 'dark' ? 'system' : 'light'
             setTheme(next)
           },
@@ -69,7 +136,7 @@ export default function Settings() {
           icon: Monitor,
           label: 'Font Size',
           description: `Current: ${preferences.fontSize}`,
-          action: () => {
+          onSelect: () => {
             const sizes = ['small', 'medium', 'large']
             const idx = sizes.indexOf(preferences.fontSize)
             const next = sizes[(idx + 1) % sizes.length]
@@ -86,21 +153,21 @@ export default function Settings() {
           icon: HardDrive,
           label: 'Offline Bible Cache',
           description: 'Download Bible for offline use',
-          href: '#offline',
+          onSelect: scrollToOffline,
         },
         {
           id: 'shortcuts',
           icon: Keyboard,
           label: 'Keyboard Shortcuts',
           description: 'View all available shortcuts',
-          href: '#shortcuts',
+          onSelect: () => setShowShortcuts(true),
         },
         {
           id: 'voice',
           icon: Mic,
           label: 'Voice Search',
-          description: 'Configure speech recognition',
-          href: '#voice',
+          description: 'How voice search works',
+          onSelect: () => setShowVoice(true),
         },
       ] as SettingItem[],
     },
@@ -108,30 +175,18 @@ export default function Settings() {
       title: 'General',
       items: [
         {
-          id: 'notifications',
-          icon: Bell,
-          label: 'Notifications',
-          description: 'Manage notification preferences',
-          href: '#notifications',
-        },
-        {
           id: 'privacy',
           icon: Shield,
           label: 'Privacy & Data',
-          description: 'Data management and privacy',
-          href: '#privacy',
-        },
-        {
-          id: 'language',
-          icon: Globe,
-          label: 'Language',
-          description: 'English',
+          description: 'See what is stored on this device',
+          onSelect: () => setShowPrivacy(true),
         },
         {
           id: 'about',
           icon: Info,
           label: 'About SmartPreach',
           description: 'Version 0.1.0',
+          onSelect: () => setShowAbout(true),
         },
       ] as SettingItem[],
     },
@@ -165,7 +220,7 @@ export default function Settings() {
         {/* Content */}
         <main className="flex-1 max-w-2xl mx-auto w-full px-4 sm:px-6 py-6 pb-[96px] lg:pb-6">
           <div className="space-y-6">
-            <section>
+            <section id="offline" className="scroll-mt-20">
               <h2 className="text-[11px] font-semibold tracking-widest uppercase text-slate-500 dark:text-zinc-400 mb-2 px-1">Offline Bible</h2>
               <OfflineDownloadPanel />
             </section>
@@ -180,12 +235,7 @@ export default function Settings() {
                     return (
                       <button
                         key={item.id}
-                        onClick={() => {
-                          if (item.action) item.action()
-                          else if (item.href) {
-                            // For now, just show a toast or scroll
-                          }
-                        }}
+                        onClick={item.onSelect}
                         className={`w-full flex items-center gap-3.5 px-4 py-3.5 text-left transition-colors cursor-pointer hover:bg-slate-50 dark:hover:bg-zinc-800/50 ${item.destructive ? 'hover:bg-red-50 dark:hover:bg-red-950/20' : ''}`}
                       >
                         <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${item.destructive ? 'bg-red-50 dark:bg-red-950/30' : 'bg-slate-100 dark:bg-zinc-800'}`}>
@@ -271,7 +321,7 @@ export default function Settings() {
                       Clear All Local Data
                     </p>
                     <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
-                      Remove all cached verses, preferences, and settings
+                      Remove cached verses, preferences, and settings
                     </p>
                   </div>
                   <ChevronRight className="w-4 h-4 text-red-400 shrink-0" />
@@ -282,13 +332,67 @@ export default function Settings() {
         </main>
       </div>
 
+      <ShortcutHelpModal open={showShortcuts} onClose={() => setShowShortcuts(false)} />
+
+      <InfoDialog open={showVoice} title="Voice Search" onClose={() => setShowVoice(false)}>
+        <p>Voice search uses your browser&apos;s built-in speech recognition and works best in Chrome, Edge, and Safari. Audio is processed by your browser; SmartPreach only receives the transcribed text.</p>
+        <p>Tap the microphone next to the search bar, speak a reference like &ldquo;John chapter three verse sixteen&rdquo;, and SmartPreach will normalize it for you.</p>
+        <div className="flex justify-end gap-2 pt-1">
+          <button onClick={() => setShowVoice(false)} className="h-8 px-3 rounded-lg border border-slate-200 dark:border-zinc-700 text-xs font-medium cursor-pointer">Close</button>
+          <button
+            onClick={() => {
+              setShowVoice(false)
+              router.push('/')
+              setTimeout(() => document.getElementById('verse-search')?.focus(), 400)
+            }}
+            className="h-8 px-3 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-medium cursor-pointer"
+          >
+            Go to search
+          </button>
+        </div>
+      </InfoDialog>
+
+      <InfoDialog open={showPrivacy} title="Privacy & Data" onClose={() => setShowPrivacy(false)}>
+        <div>
+          <p className="font-medium text-slate-800 dark:text-zinc-200 mb-1">Stored on this device</p>
+          <ul className="list-disc pl-4 space-y-0.5">
+            <li>Theme, font size, and recent searches</li>
+            <li>Presentation session ID</li>
+            <li>Downloaded offline Bible text (IndexedDB)</li>
+          </ul>
+        </div>
+        <div>
+          <p className="font-medium text-slate-800 dark:text-zinc-200 mb-1">Stored in the app database</p>
+          <p>Verse history, favorites, playlists, sermon outlines, and aggregate analytics are stored in the app&apos;s Turso database.</p>
+        </div>
+        <div className="flex justify-end gap-2 pt-1">
+          <button onClick={() => setShowPrivacy(false)} className="h-8 px-3 rounded-lg border border-slate-200 dark:border-zinc-700 text-xs font-medium cursor-pointer">Close</button>
+          <button
+            onClick={() => { setShowPrivacy(false); setShowClearConfirm(true) }}
+            className="h-8 px-3 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-medium cursor-pointer"
+          >
+            Clear local data
+          </button>
+        </div>
+      </InfoDialog>
+
+      <InfoDialog open={showAbout} title="About SmartPreach" onClose={() => setShowAbout(false)}>
+        <p className="font-medium text-slate-800 dark:text-zinc-200">SmartPreach v0.1.0</p>
+        <p>Instant Bible verses for church preaching. Search by reference or keyword, present verses fullscreen, and keep your favorite passages close at hand.</p>
+        <div className="flex flex-wrap gap-2 pt-1">
+          <a href="https://github.com/jobelGolde12/smartpreach_repo" target="_blank" rel="noopener noreferrer" className="h-8 inline-flex items-center px-3 rounded-lg border border-slate-200 dark:border-zinc-700 text-xs font-medium">View source</a>
+          <button onClick={() => { setShowAbout(false); setShowShortcuts(true) }} className="h-8 px-3 rounded-lg border border-slate-200 dark:border-zinc-700 text-xs font-medium cursor-pointer">Keyboard shortcuts</button>
+          <button onClick={() => setShowAbout(false)} className="h-8 px-3 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-medium cursor-pointer">Close</button>
+        </div>
+      </InfoDialog>
+
       <ConfirmDialog
         open={showClearConfirm}
         title="Clear all local data?"
-        message="This will remove all cached verses, favorites, preferences, and settings. This cannot be undone."
-        confirmLabel="Clear Data"
+        message="This will remove cached verses, downloaded offline Bible text, favorites shown from this device, preferences, and settings. This cannot be undone."
+        confirmLabel={clearing ? 'Clearing…' : 'Clear Data'}
         variant="danger"
-        onConfirm={handleClearData}
+        onConfirm={() => { if (!clearing) void handleClearData() }}
         onCancel={() => setShowClearConfirm(false)}
       />
 
