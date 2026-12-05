@@ -6,7 +6,7 @@ const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-XSS-Protection", value: "1; mode=block" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" },
   // CSP relaxed for bible-api.com + mymemory + fonts; tighten if needed
   {
     key: "Content-Security-Policy",
@@ -26,8 +26,18 @@ const nextConfig: NextConfig = {
   compress: true,
   poweredByHeader: false,
   reactStrictMode: true,
+  turbopack: {},
   // eslint and typescript checks enforced in CI; keep build fast locally
   async headers() {
+    // In development, do NOT send immutable cache headers — they hide HMR updates behind browser cache.
+    if (process.env.NODE_ENV !== 'production') {
+      return [
+        {
+          source: "/(.*)",
+          headers: securityHeaders,
+        },
+      ];
+    }
     return [
       {
         source: "/(.*)",

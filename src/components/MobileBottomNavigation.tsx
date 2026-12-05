@@ -50,7 +50,7 @@ export default function MobileBottomNavigation({
     },
     {
       id: 'related',
-      label: 'Study',
+      label: 'Related',
       icon: Sparkles,
       action: () => onTabChange?.('related'),
     },

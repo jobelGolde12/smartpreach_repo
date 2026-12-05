@@ -18,9 +18,9 @@ export interface BibleResponse {
 
 const BIBLE_API_BASE = 'https://bible-api.com'
 
-export async function fetchVerse(reference: string): Promise<BibleVerse[]> {
-  const response = await fetch(`${BIBLE_API_BASE}/${encodeURIComponent(reference)}?translation=kjv`, {
-    cache: 'no-store',
+export async function fetchVerse(reference: string, translation: string = 'kjv'): Promise<BibleVerse[]> {
+  const response = await fetch(`${BIBLE_API_BASE}/${encodeURIComponent(reference)}?translation=${translation}`, {
+    next: { revalidate: 300 }, // 5-minute cache for verse references
   })
 
   if (!response.ok) {
@@ -212,7 +212,7 @@ const KEYWORD_TO_VERSE_MAP: Record<string, BibleVerse[]> = {
   ],
 }
 
-export async function searchByKeyword(keyword: string): Promise<BibleVerse[]> {
+export async function searchByKeyword(keyword: string, translation: string = 'kjv'): Promise<BibleVerse[]> {
   const normalizedKeyword = keyword.toLowerCase().trim()
   
   const matchingVerses = KEYWORD_TO_VERSE_MAP[normalizedKeyword]
@@ -221,8 +221,8 @@ export async function searchByKeyword(keyword: string): Promise<BibleVerse[]> {
   }
 
   try {
-    const response = await fetch(`https://bible-api.com/${encodeURIComponent(keyword)}?translation=kjv`, {
-      cache: 'no-store',
+    const response = await fetch(`https://bible-api.com/${encodeURIComponent(keyword)}?translation=${translation}`, {
+      next: { revalidate: 300 },
     })
 
     if (!response.ok) {

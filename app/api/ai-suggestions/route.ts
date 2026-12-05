@@ -76,40 +76,51 @@ export async function POST(request: NextRequest) {
     const cleanText = sanitizeQuery(String(text), 2000)
     if (!isValidVerseQuery(cleanRef)) return NextResponse.json({ error: 'Invalid reference' }, { status: 400 })
 
-    // Fast-path: if Ollama is not configured or unavailable, return curated fallback immediately.
-    // We still attempt Ollama, but with a short timeout and immediate fallback on connection failure.
-    const ollamaUrl = process.env.OLLAMA_URL || 'http://localhost:11434/api/generate'
-    const ollamaModel = process.env.OLLAMA_MODEL || 'llama3'
+    // OpenRouter is optional. Without a key (or when the request fails),
+    // return curated suggestions so AI never blocks the preaching workflow.
+    const openRouterApiKey = process.env.OPENROUTER_API_KEY
+    const model = process.env.OPENROUTER_MODEL || 'openai/gpt-4o-mini'
+
+    if (!openRouterApiKey) {
+      return NextResponse.json({ suggestions: getFallbackSuggestions(cleanRef, cleanText) })
+    }
 
     const systemPrompt = `You are an AI assistant for live church preaching. Given a Bible verse reference and text, suggest 3-5 supporting verses commonly used in sermons. Return ONLY JSON in this exact format: {"suggestions": [{"reference": "Book Chapter:Verse", "reason": "Short explanation"}]} Keep reasons under 1 sentence.`
 
     const userPrompt = `Current Verse: ${cleanRef}\nVerse Text: "${cleanText}"\n\nSuggest 3-5 supporting verses. Return JSON only.`
 
     const controller = new AbortController()
-    const timeoutId = setTimeout(() => controller.abort(), 2500)
+    const timeoutId = setTimeout(() => controller.abort(), 8000)
 
     try {
-      const response = await fetch(ollamaUrl, {
+      const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${openRouterApiKey}`,
+          'HTTP-Referer': process.env.NEXT_PUBLIC_SITE_URL || 'https://smartpreach.app',
+          'X-Title': 'SmartPreach',
+        },
         signal: controller.signal,
         body: JSON.stringify({
-          model: ollamaModel,
-          prompt: userPrompt,
-          system: systemPrompt,
-          stream: false,
-          options: { temperature: 0.3, num_predict: 300 },
+          model,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+          temperature: 0.3,
+          max_tokens: 300,
         }),
       })
 
       clearTimeout(timeoutId)
 
-      if (!response.ok) throw new Error(`Ollama responded ${response.status}`)
+      if (!response.ok) throw new Error(`OpenRouter responded ${response.status}`)
 
       const data = await response.json()
-      if (data.error) throw new Error(data.error)
+      if (data.error) throw new Error(data.error?.message || 'OpenRouter returned an error')
 
-      const content: string = (data.response || '').trim()
+      const content: string = (data.choices?.[0]?.message?.content || '').trim()
       const jsonMatch = content.match(/\{[\s\S]*\}/)
       if (!jsonMatch) return NextResponse.json({ suggestions: getFallbackSuggestions(cleanRef, cleanText) })
 
@@ -125,15 +136,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ suggestions: sanitized })
     } catch (fetchError: unknown) {
       clearTimeout(timeoutId)
-      const err = fetchError as Error & { cause?: { code?: string }, code?: string }
-      const isAbort = err?.name === 'AbortError'
-      const isConnRefused = err?.cause?.code === 'ECONNREFUSED' || err?.code === 'ECONNREFUSED' || err?.message?.includes('ECONNREFUSED') || err?.message?.includes('fetch failed')
-
-      // Silent fast fallback — do not log ECONNREFUSED as error (expected when Ollama not running)
-      if (isConnRefused || isAbort) {
-        return NextResponse.json({ suggestions: getFallbackSuggestions(cleanRef, cleanText) })
+      const err = fetchError as Error
+      // Timeouts are expected on slow models; avoid noisy error logging.
+      if (err?.name !== 'AbortError') {
+        console.warn('AI suggestions OpenRouter fallback:', err?.message)
       }
-      console.warn('AI suggestions Ollama fallback:', err?.message)
       return NextResponse.json({ suggestions: getFallbackSuggestions(cleanRef, cleanText) })
     }
   } catch (error) {

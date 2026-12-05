@@ -1,0 +1,9 @@
+# Local secrets are injected by Vercel project settings, never uploaded
+.env*
+.vercel
+
+# Local development database backup (Turso is the runtime database)
+local.db
+*.db
+*.db-shm
+*.db-wal

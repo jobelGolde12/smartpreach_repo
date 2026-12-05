@@ -108,6 +108,22 @@ body {
   }
 }
 
+/* Animated warning border for the search field (invalid / no results) */
+@keyframes search-warning-pulse {
+  0%, 100% {
+    border-color: #f59e0b;
+    box-shadow: 0 0 0 3px rgb(245 158 11 / 0.18);
+  }
+  50% {
+    border-color: #ef4444;
+    box-shadow: 0 0 0 5px rgb(239 68 68 / 0.12);
+  }
+}
+.search-warning-border {
+  animation: search-warning-pulse 1.2s ease-in-out infinite;
+  border-color: #f59e0b;
+}
+
 /* Utility for vertical text fallback */
 .writing-vertical {
   writing-mode: vertical-rl;
@@ -134,6 +150,79 @@ body {
   animation: shimmer 1.4s infinite;
 }
 .dark .skeleton::after { background: linear-gradient(90deg, transparent, rgba(255,255,255,0.06), transparent); }
+
+/* Resizable sidebar handles — draggable divider between panels */
+.resize-handle-left,
+.resize-handle-right {
+  position: relative;
+  flex-shrink: 0;
+  height: 100%;
+  z-index: 41;
+  cursor: col-resize;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  background: transparent;
+}
+
+/* Visual indicator — 1px divider centered in 12px hit area */
+.resize-handle-left::after,
+.resize-handle-right::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 1px;
+  background: transparent;
+  transition: background-color 0.15s ease;
+  pointer-events: none;
+}
+
+/* Hover: show divider line */
+.resize-handle-left:hover::after,
+.resize-handle-right:hover::after {
+  background: var(--border-strong, #cbd5e1);
+}
+
+.dark .resize-handle-left:hover::after,
+.dark .resize-handle-right:hover::after {
+  background: var(--border-strong, #334155);
+}
+
+.resize-handle-left:hover,
+.resize-handle-right:hover {
+  cursor: col-resize;
+  background: rgba(148, 163, 184, 0.08);
+}
+.dark .resize-handle-left:hover,
+.dark .resize-handle-right:hover {
+  background: rgba(51, 65, 85, 0.2);
+}
+
+/* While dragging — global col-resize cursor + active line */
+body[data-resizing='true'] .resize-handle-left::after,
+body[data-resizing='true'] .resize-handle-right::after {
+  background: var(--primary, #2563eb) !important;
+  width: 2px !important;
+}
+
+body[data-resizing='true'] {
+  cursor: col-resize !important;
+}
+
+body[data-resizing='true'] * {
+  cursor: col-resize !important;
+}
+
+/* Prevent text selection and pointer events on all children during drag */
+body[data-resizing='true'] aside * {
+  pointer-events: none;
+}
+body[data-resizing='true'] .resize-handle-left,
+body[data-resizing='true'] .resize-handle-right {
+  pointer-events: auto;
+}
 
 /* Visually hidden but accessible */
 .sr-only {

@@ -7,9 +7,13 @@
   },
   "scripts": {
     "dev": "next dev",
+    "dev:clean": "rm -rf .next && next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "vitest run",
+    "db:schema": "turso db shell smartpreach < scripts/turso/schema.sql",
+    "db:seed": "turso db shell smartpreach < scripts/turso/seed.sql"
   },
   "dependencies": {
     "@libsql/client": "^0.17.0",
@@ -23,9 +27,11 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vitest/ui": "^4.1.11",
     "eslint": "^9",
     "eslint-config-next": "16.1.1",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^4.1.11"
   }
 }

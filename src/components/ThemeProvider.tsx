@@ -45,21 +45,18 @@ function applyTheme(theme: Theme) {
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const getInitialTheme = (): Theme => {
-    if (typeof window === 'undefined') return 'system'
+  const [theme, setThemeState] = useState<Theme>('system')
+  const [mounted, setMounted] = useState(false)
+
+  // Hydrate stored theme after mount to avoid hydration mismatch
+  useEffect(() => {
     try {
       const stored = localStorage.getItem('theme') as Theme | null
       if (stored && (stored === 'light' || stored === 'dark' || stored === 'system')) {
-        return stored
+        setThemeState(stored)
       }
-    } catch {
-      return 'system'
-    }
-    return 'system'
-  }
-
-  const [theme, setThemeState] = useState<Theme>(getInitialTheme())
-  const [mounted, setMounted] = useState(false)
+    } catch {}
+  }, [])
 
   // Apply theme and setup system theme listener
   useEffect(() => {

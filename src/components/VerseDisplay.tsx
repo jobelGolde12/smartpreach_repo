@@ -1,14 +1,20 @@
 'use client'
 
 import { BibleVerse } from '@/lib/bibleApi'
-import { useState, useEffect } from 'react'
-import { BookOpen, Maximize2, Minimize2, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
+import { useState, useEffect, useRef } from 'react'
+import { BookOpen, Maximize2, Minimize2, ChevronLeft, ChevronRight, Loader2, Heart, ListMusic, Copy, Share2, Check } from 'lucide-react'
+import { addToFavorites, removeFromFavorites, getFavorites, findVerseIdByReference, listPlaylists, addPlaylistItem, saveVerse } from '@/lib/serverActions'
+import { usePreferences } from './PreferencesProvider'
+import { useToast } from './Toast'
 
 interface VerseDisplayProps {
   verse: BibleVerse | null
+  secondaryVerse?: BibleVerse | null
+  parallelMode?: boolean
   isLoading?: boolean
   onNextVerse?: () => void
   onPreviousVerse?: () => void
+  onSearch?: (query: string) => void
   canGoNext?: boolean
   canGoPrevious?: boolean
   selectedLanguage?: string
@@ -16,18 +22,29 @@ interface VerseDisplayProps {
 
 export default function VerseDisplay({
   verse,
+  secondaryVerse,
+  parallelMode,
   isLoading,
   onNextVerse,
   onPreviousVerse,
   canGoNext = false,
   canGoPrevious = false,
-  selectedLanguage = 'King James Version',
+  onSearch,
+  selectedLanguage = 'English',
 }: VerseDisplayProps) {
+  const { preferences } = usePreferences()
+  const { toast } = useToast()
   const [isModal, setIsModal] = useState(false)
   const [isNavigating, setIsNavigating] = useState(false)
   const [translatedText, setTranslatedText] = useState<string>('')
   const [isTranslating, setIsTranslating] = useState(false)
   const [textVisible, setTextVisible] = useState(true)
+  const [isFavorited, setIsFavorited] = useState(false)
+  const [favoriteLoading, setFavoriteLoading] = useState(false)
+  const [showPlaylistMenu, setShowPlaylistMenu] = useState(false)
+  const [playlistList, setPlaylistList] = useState<{ id: number; title: string }[]>([])
+  const [addingToPlaylist, setAddingToPlaylist] = useState<number | null>(null)
+  const [copied, setCopied] = useState(false)
 
   const translateText = async (text: string, targetLanguage: string) => {
     if (targetLanguage === 'English') return text
@@ -60,21 +77,32 @@ export default function VerseDisplay({
     setTextVisible(true)
   }
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (verse) handleLanguageChange(selectedLanguage)
   }, [selectedLanguage, verse])
 
   const displayText = translatedText || verse?.text || ''
   const isLongText = displayText.length > 520
 
-  const getFontSizeClass = () => {
+  const fontMod = preferences.fontSize === 'large' ? 1.2 : preferences.fontSize === 'small' ? 0.85 : 1
+  // Use inline style for dynamic sizing (Tailwind cannot purge dynamic arbitrary values)
+  const getVerseStyle = (): React.CSSProperties => {
     const len = displayText.length
-    if (len > 800) return 'text-[14px] sm:text-[15px] md:text-[17px] leading-relaxed'
-    if (len > 550) return 'text-[15px] sm:text-[16px] md:text-[19px] leading-relaxed'
-    if (len > 350) return 'text-[17px] sm:text-[18px] md:text-[22px] leading-relaxed'
-    if (len > 200) return 'text-[19px] sm:text-[20px] md:text-[26px] leading-[1.45]'
-    return 'text-[20px] sm:text-[22px] md:text-[30px] leading-[1.4]'
+    let base = 20
+    if (len > 800) base = 15
+    else if (len > 550) base = 16
+    else if (len > 350) base = 18
+    else if (len > 200) base = 20
+    else base = 22
+    // scale and clamp for mobile-friendly
+    const size = Math.round(base * fontMod)
+    return { fontSize: `${size}px`, lineHeight: len > 350 ? '1.6' : '1.45' }
+  }
+  const getVerseClass = () => {
+    const len = displayText.length
+    if (len > 350) return 'leading-relaxed'
+    return 'leading-[1.45]'
   }
 
   const getModalFontSizeClass = () => {
@@ -85,7 +113,102 @@ export default function VerseDisplay({
     return 'text-[22px] sm:text-2xl md:text-3xl lg:text-4xl leading-[1.4]'
   }
 
+  // Cache the last checked favorite reference to avoid redundant DB calls
+  const lastCheckedRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    const checkFavorite = async () => {
+      if (!verse) {
+        setIsFavorited(false)
+        lastCheckedRef.current = null
+        return
+      }
+      if (lastCheckedRef.current === verse.reference) return
+      lastCheckedRef.current = verse.reference
+      try {
+        const favorites = await getFavorites()
+        setIsFavorited(favorites.some((f) => f.reference === verse.reference))
+      } catch {
+        setIsFavorited(false)
+      }
+    }
+    checkFavorite()
+  }, [verse])
+
   const toggleModal = () => setIsModal((prev) => !prev)
+
+  const toggleFavorite = async () => {
+    if (!verse) return
+    setFavoriteLoading(true)
+    try {
+      const favorites = await getFavorites()
+      const isFav = favorites.some((f) => f.reference === verse.reference)
+      let verseId = await findVerseIdByReference(verse.reference)
+      if (!verseId) {
+        // The display-save request may still be in flight; ensure the verse exists
+        // before creating the favorite instead of failing the interaction.
+        await saveVerse({
+          book: verse.book_name,
+          chapter: verse.chapter,
+          verse: verse.verse,
+          text: verse.text,
+          translation: 'kjv',
+          reference: verse.reference,
+        })
+        verseId = await findVerseIdByReference(verse.reference)
+      }
+      if (!verseId) {
+        toast('Could not save this verse. Please try again.', 'error')
+        return
+      }
+      if (isFav) {
+        await removeFromFavorites(verseId)
+        setIsFavorited(false)
+        toast('Removed from favorites', 'info')
+      } else {
+        await addToFavorites(verseId)
+        setIsFavorited(true)
+        toast('Added to favorites')
+      }
+    } catch (e) {
+      console.error('Favorite toggle failed:', e)
+      toast('Failed to update favorite', 'error')
+    } finally {
+      setFavoriteLoading(false)
+    }
+  }
+
+  const handleCopy = async () => {
+    if (!verse) return
+    const text = `${verse.reference} — "${displayText}"`
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(true)
+      toast('Copied to clipboard')
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      // Fallback for older browsers
+      const ta = document.createElement('textarea')
+      ta.value = text
+      document.body.appendChild(ta)
+      ta.select()
+      document.execCommand('copy')
+      document.body.removeChild(ta)
+      setCopied(true)
+      toast('Copied to clipboard')
+      setTimeout(() => setCopied(false), 2000)
+    }
+  }
+
+  const handleShare = async () => {
+    if (!verse) return
+    const text = `${verse.reference} — "${displayText}"`
+    if (navigator.share) {
+      try { await navigator.share({ title: verse.reference, text }) } catch {}
+    } else {
+      await handleCopy()
+    }
+  }
 
   const handlePreviousVerse = () => {
     if (canGoPrevious && onPreviousVerse) {
@@ -102,7 +225,6 @@ export default function VerseDisplay({
     }
   }
 
-  // ── Keyboard shortcuts: ArrowLeft/Right for nav, F for fullscreen, Esc to exit ──
   useEffect(() => {
     const isTyping = () => {
       const el = document.activeElement as HTMLElement | null
@@ -113,22 +235,16 @@ export default function VerseDisplay({
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (isTyping()) return
-
-      // Escape closes fullscreen
       if (e.key === 'Escape' && isModal) {
         e.preventDefault()
         setIsModal(false)
         return
       }
-
-      // F toggles fullscreen (when verse is available)
       if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && verse) {
         e.preventDefault()
         setIsModal((prev) => !prev)
         return
       }
-
-      // Arrow navigation
       if (e.key === 'ArrowLeft' && canGoPrevious && onPreviousVerse && !isNavigating) {
         e.preventDefault()
         setIsNavigating(true)
@@ -179,9 +295,13 @@ export default function VerseDisplay({
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
             {['John 3:16', 'love', 'Psalm 23', 'faith'].map((s) => (
-              <span key={s} className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400 border border-slate-200 dark:border-zinc-700">
+              <button
+                key={s}
+                onClick={() => onSearch?.(s)}
+                className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400 border border-slate-200 dark:border-zinc-700 hover:bg-slate-200 dark:hover:bg-zinc-700 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+              >
                 {s}
-              </span>
+              </button>
             ))}
           </div>
         </div>
@@ -206,7 +326,74 @@ export default function VerseDisplay({
         <span className="hidden sm:inline">Previous</span>
       </button>
 
-      <div className="flex items-center gap-2 text-xs">
+      <div className="flex items-center gap-1.5 text-xs">
+        <button
+          onClick={handleCopy}
+          className="inline-flex items-center justify-center w-7 h-7 rounded-full border bg-slate-50 dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white transition-colors cursor-pointer"
+          aria-label="Copy verse"
+          title="Copy verse"
+        >
+          {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+        </button>
+        <button
+          onClick={handleShare}
+          className="inline-flex items-center justify-center w-7 h-7 rounded-full border bg-slate-50 dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white transition-colors cursor-pointer"
+          aria-label="Share verse"
+          title="Share verse"
+        >
+          <Share2 className="w-3.5 h-3.5" />
+        </button>
+        <button
+          onClick={toggleFavorite}
+          disabled={favoriteLoading || !verse}
+          className={`inline-flex items-center justify-center w-7 h-7 rounded-full border transition-colors cursor-pointer ${isFavorited ? 'bg-rose-50 dark:bg-rose-900/30 border-rose-200 dark:border-rose-800 text-rose-500' : 'bg-slate-50 dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 text-slate-400 hover:text-rose-400 dark:text-zinc-400 dark:hover:text-rose-400'}`}
+          aria-label={isFavorited ? 'Remove from favorites' : 'Add to favorites'}
+          title={isFavorited ? 'Remove from favorites' : 'Add to favorites'}
+        >
+          <Heart className={`w-3.5 h-3.5 ${isFavorited ? 'fill-rose-500' : ''}`} />
+        </button>
+        <div className="relative">
+          <button
+            onClick={async () => {
+              if (!verse) return
+              if (showPlaylistMenu) { setShowPlaylistMenu(false); return }
+              const rows = await listPlaylists()
+              const playlists = rows.map((r: Record<string, unknown>) => ({ id: Number(r.id), title: String(r.title || '') }))
+              setPlaylistList(playlists)
+              setShowPlaylistMenu(true)
+            }}
+            className="inline-flex items-center justify-center w-7 h-7 rounded-full border bg-slate-50 dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 text-slate-400 hover:text-blue-500 dark:text-zinc-400 dark:hover:text-blue-400 transition-colors cursor-pointer"
+            aria-label="Add to playlist"
+            title="Add to playlist"
+          >
+            <ListMusic className="w-3.5 h-3.5" />
+          </button>
+          {showPlaylistMenu && verse && (
+            <>
+              <div className="fixed inset-0 z-40" onClick={() => setShowPlaylistMenu(false)} />
+              <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 w-48 bg-white dark:bg-zinc-900 rounded-lg border border-slate-200 dark:border-zinc-700 shadow-lg z-50 overflow-hidden">
+                <p className="px-3 py-2 text-[11px] font-semibold text-slate-500 dark:text-zinc-400 border-b border-slate-100 dark:border-zinc-800">Add to playlist</p>
+                {playlistList.length === 0 && <p className="px-3 py-2 text-xs text-slate-400">No playlists yet</p>}
+                {playlistList.map(p => (
+                  <button
+                    key={p.id}
+                    disabled={addingToPlaylist === p.id}
+                    onClick={async () => {
+                      setAddingToPlaylist(p.id)
+                      await addPlaylistItem(p.id, verse.reference, verse.book_name, verse.chapter, verse.verse, verse.text)
+                      setAddingToPlaylist(null)
+                      setShowPlaylistMenu(false)
+                      toast(`Added to "${p.title}"`)
+                    }}
+                    className="w-full text-left px-3 py-2 text-xs hover:bg-slate-50 dark:hover:bg-zinc-800 disabled:opacity-50 cursor-pointer"
+                  >
+                    {addingToPlaylist === p.id ? 'Adding…' : p.title}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300">
           {isTranslating ? (
             <>
@@ -271,6 +458,12 @@ export default function VerseDisplay({
                 </div>
               )}
             </div>
+            {parallelMode && secondaryVerse && (
+              <div className="mt-8 pt-6 border-t border-slate-200 dark:border-zinc-800 w-full max-w-4xl">
+                <p className="text-xs uppercase tracking-widest text-slate-400 mb-2">{secondaryVerse.reference} (parallel)</p>
+                <blockquote className="font-serif text-lg md:text-xl text-slate-700 dark:text-zinc-300 leading-relaxed">&ldquo;{secondaryVerse.text}&rdquo;</blockquote>
+              </div>
+            )}
           </div>
           <div className="shrink-0 p-4 md:p-6 flex items-center justify-between gap-2 border-t border-slate-100 dark:border-zinc-800 max-w-5xl mx-auto w-full">
             <button
@@ -316,20 +509,34 @@ export default function VerseDisplay({
             </h1>
           </div>
 
-          <div className="relative w-full">
-            <blockquote
-              className={`font-serif text-slate-900 dark:text-zinc-100 transition-all duration-200 break-words [overflow-wrap:anywhere] ${getFontSizeClass()} ${textVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1'} ${isLongText ? 'max-h-[42vh] overflow-y-auto custom-scrollbar pr-1 text-left sm:text-center' : ''}`}
-            >
-              <span className="text-slate-300 dark:text-zinc-600 font-serif mr-1">“</span>
-              {displayText}
-              <span className="text-slate-300 dark:text-zinc-600 font-serif ml-1">”</span>
-            </blockquote>
-            {isTranslating && (
-              <div className="absolute inset-0 flex items-center justify-center bg-white/70 dark:bg-zinc-900/70">
-                <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
+          {parallelMode && secondaryVerse ? (
+            <div className="w-full grid lg:grid-cols-2 gap-6 text-left">
+              <div className="relative">
+                <p className="text-[10px] font-semibold tracking-widest uppercase text-slate-400 mb-2">Primary</p>
+                <blockquote style={getVerseStyle()} className={`font-serif text-slate-900 dark:text-zinc-100 transition-all duration-200 break-words [overflow-wrap:anywhere] ${getVerseClass()} ${textVisible ? 'opacity-100' : 'opacity-0'}`}>“{displayText}”</blockquote>
               </div>
-            )}
-          </div>
+              <div className="relative border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-zinc-700 pt-4 lg:pt-0 lg:pl-6">
+                <p className="text-[10px] font-semibold tracking-widest uppercase text-slate-400 mb-2">Parallel – {secondaryVerse.reference}</p>
+                <blockquote className="font-serif text-slate-700 dark:text-zinc-300 text-[16px] md:text-[18px] leading-relaxed break-words [overflow-wrap:anywhere]">“{secondaryVerse.text}”</blockquote>
+              </div>
+            </div>
+          ) : (
+            <div className="relative w-full">
+              <blockquote
+                style={getVerseStyle()}
+                className={`font-serif text-slate-900 dark:text-zinc-100 transition-all duration-200 break-words [overflow-wrap:anywhere] ${getVerseClass()} ${textVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1'} ${isLongText ? 'max-h-[42vh] overflow-y-auto custom-scrollbar pr-1 text-left sm:text-center' : ''}`}
+              >
+                <span className="text-slate-300 dark:text-zinc-600 font-serif mr-1">“</span>
+                {displayText}
+                <span className="text-slate-300 dark:text-zinc-600 font-serif ml-1">”</span>
+              </blockquote>
+              {isTranslating && (
+                <div className="absolute inset-0 flex items-center justify-center bg-white/70 dark:bg-zinc-900/70">
+                  <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {navBar}
