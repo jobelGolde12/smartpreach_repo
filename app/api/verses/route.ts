@@ -1,12 +1,11 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, after } from 'next/server'
 import { fetchVerse, searchByKeyword, BibleVerse } from '@/lib/bibleApi'
-import { saveVerse, logSearch } from '@/lib/serverActions'
-import { searchVersesLocally } from '@/lib/turso'
-import { initializeDatabase } from '@/lib/turso'
+import { saveVerses, logSearchAndEvent, logUsageEvent } from '@/lib/serverActions'
+import { searchVersesLocally, initializeDatabase } from '@/lib/turso'
 import { sanitizeQuery, isValidVerseQuery, rateLimit, clientIpFromHeaders } from '@/lib/security'
-import { logUsageEvent } from '@/lib/serverActions'
-import { rankedSearch, SearchHit } from '@/lib/searchEngine'
+import { rankedSearch } from '@/lib/searchEngine'
 import { BIBLE_BOOKS } from '@/lib/bibleData'
+import { logger } from '@/lib/logger'
 
 async function searchAllSources(
   query: string,
@@ -14,13 +13,16 @@ async function searchAllSources(
   filters?: { testament?: 'Old' | 'New'; book?: string }
 ): Promise<{ verses: BibleVerse[]; fromLocal?: boolean }> {
   let results: BibleVerse[] = []
+  // Fetched once and reused by both the ranked attempt and the raw fallback.
+  let localVerses: Awaited<ReturnType<typeof searchVersesLocally>> | null = null
+  let localSearchFailed = false
 
-  // 1. Try local ranked search first (from IndexedDB cache)
+  // 1. Try local ranked search first
   try {
-    const localVerses = await searchVersesLocally(query, 50)
+    localVerses = await searchVersesLocally(query, 50)
     if (localVerses.length > 0) {
       // Map to SearchHit format for ranked search
-      const corpus = localVerses.map(v => {
+      const corpus = localVerses.map((v) => {
         const bookInfo = BIBLE_BOOKS.find(b => b.name === v.book)
         return {
           reference: v.reference,
@@ -34,7 +36,7 @@ async function searchAllSources(
       const hits = rankedSearch(corpus, query, filters)
       if (hits.length > 0) {
         return {
-          verses: hits.map(h => ({
+          verses: hits.map((h) => ({
             book_name: h.book,
             book_id: '',
             chapter: h.chapter,
@@ -47,7 +49,8 @@ async function searchAllSources(
       }
     }
   } catch (error) {
-    console.log('Local ranked search failed:', error)
+    localSearchFailed = true
+    logger.warn('verses.local_search_failed', { error: error instanceof Error ? error.message : String(error) })
   }
 
   // 2. Try keyword map
@@ -57,7 +60,7 @@ async function searchAllSources(
       return { verses: results }
     }
   } catch (error) {
-    console.log('Search by keyword failed:', error)
+    logger.warn('verses.keyword_search_failed', { error: error instanceof Error ? error.message : String(error) })
   }
 
   // 3. Try direct verse reference fetch from bible-api.com
@@ -67,15 +70,16 @@ async function searchAllSources(
       return { verses: results }
     }
   } catch (error) {
-    console.log('Fetch verse failed:', error)
+    logger.warn('verses.reference_fetch_failed', { error: error instanceof Error ? error.message : String(error) })
   }
 
-  // 4. Fallback to local LIKE search
+  // 4. Fallback to the raw local results (reusing the earlier query; only retry
+  // when that query itself failed, so the database is never hit twice).
   try {
-    const localResults = await searchVersesLocally(query)
+    const localResults = localVerses ?? (localSearchFailed ? await searchVersesLocally(query) : [])
     if (localResults.length > 0) {
       return {
-        verses: localResults.map(v => ({
+        verses: localResults.map((v) => ({
           book_name: v.book,
           book_id: '',
           chapter: v.chapter,
@@ -87,14 +91,15 @@ async function searchAllSources(
       }
     }
   } catch (error) {
-    console.log('Local fallback search failed:', error)
+    logger.warn('verses.local_fallback_failed', { error: error instanceof Error ? error.message : String(error) })
   }
 
   return { verses: results }
 }
 
 export async function GET(request: NextRequest) {
-  initializeDatabase();
+  // Memoized: this is a no-op after the first call in a process.
+  await initializeDatabase()
   const ip = clientIpFromHeaders(request.headers)
   const rl = rateLimit(`verses:get:${ip}`, 60, 60_000)
   if (!rl.ok) {
@@ -118,24 +123,29 @@ export async function GET(request: NextRequest) {
   const filters: { testament?: 'Old' | 'New'; book?: string } = {}
   if (testament === 'Old' || testament === 'New') filters.testament = testament
   if (book) filters.book = sanitizeQuery(book, 40)
+  const done = logger.timer('verses.search')
   try {
     const { verses, fromLocal } = await searchAllSources(query, translation, Object.keys(filters).length ? filters : undefined)
 
-    // Structured analytics: search performed
-    logUsageEvent('search_performed', { reference: query, result_count: verses.length, translation, source: fromLocal ? 'local' : 'api' }).catch((err) => {
-      console.error('Failed to log search event:', err)
-    })
+    done('ok', { query, translation, source: fromLocal ? 'local' : 'api', resultCount: verses.length })
 
-    // Legacy search log maintained for backward compatibility
-    logSearch(query, verses.length).catch((err) => {
-      console.error('Failed to log search:', err)
-    })
+    // Analytics must not delay the verse response, and must still complete
+    // after the response is sent, so run it in Next's `after()` phase.
+    after(() =>
+      logSearchAndEvent(query, verses.length, {
+        reference: query,
+        result_count: verses.length,
+        translation,
+        source: fromLocal ? 'local' : 'api',
+      })
+    )
 
     return NextResponse.json({ verses, reference: query, translation, source: fromLocal ? 'local' : 'api' }, { headers: { 'X-RateLimit-Remaining': String(rl.remaining) } })
   } catch (error) {
-    console.error('API Error:', error)
+    done('error', { query, translation })
+    logger.error('verses.search_failed', error, { query, translation })
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Failed to fetch verses' },
+      { error: 'Failed to fetch verses' },
       { status: 500 }
     )
   }
@@ -158,28 +168,27 @@ export async function POST(request: NextRequest) {
     if (!isValidVerseQuery(cleanRef)) return NextResponse.json({ error: 'Invalid reference' }, { status: 400 })
     if (verses.length > 10) return NextResponse.json({ error: 'Too many verses' }, { status: 400 })
 
-    for (const verse of verses) {
-      // Validate each verse payload minimally to avoid injection
-      if (!verse.book_name || !verse.text) continue
-      await saveVerse({
+    // Validate each verse payload minimally to avoid injection, then persist
+    // the whole set in one write batch instead of one round trip per verse.
+    const validVerses = verses
+      .filter((verse) => verse?.book_name && verse?.text)
+      .map((verse) => ({
         book: sanitizeQuery(String(verse.book_name), 40),
         chapter: Math.min(Math.max(Number(verse.chapter) || 1, 1), 150),
         verse: Math.min(Math.max(Number(verse.verse) || 1, 1), 176),
         text: sanitizeQuery(String(verse.text), 2000),
         translation: 'kjv',
         reference: cleanRef,
-      })
-    }
+      }))
 
-    // Log structured event for analytics taxonomy
-    logUsageEvent('verse_displayed', { reference: cleanRef, translation: 'kjv' }).catch(() => {})
+    await saveVerses(validVerses)
+
+    // Log structured event for analytics taxonomy without holding the response.
+    after(() => logUsageEvent('verse_displayed', { reference: cleanRef, translation: 'kjv' }))
 
     return NextResponse.json({ success: true })
   } catch (error) {
-    console.error('API Error:', error)
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Failed to save verses' },
-      { status: 500 }
-    )
+    logger.error('verses.save_failed', error)
+    return NextResponse.json({ error: 'Failed to save verses' }, { status: 500 })
   }
 }

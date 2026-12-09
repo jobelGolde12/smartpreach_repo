@@ -98,7 +98,7 @@ export default function BibleNavigatorContent({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search books..."
-                className="w-full h-8 pl-8 pr-3 text-xs bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg outline-none placeholder:text-slate-400 focus:bg-white dark:focus:bg-zinc-900 focus:border-slate-300 dark:focus:border-zinc-600 transition-colors"
+                className="w-full min-w-0 h-8 pl-8 pr-3 text-xs bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg outline-none placeholder:text-slate-400 focus:bg-white dark:focus:bg-zinc-900 focus:border-slate-300 dark:focus:border-zinc-600 transition-colors"
               />
             </div>
 

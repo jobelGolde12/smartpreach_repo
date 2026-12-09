@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback, useEffect, useRef } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import Link from 'next/link'
 import SearchBar from '@/components/SearchBar'
 import VerseDisplay from '@/components/VerseDisplay'
@@ -16,7 +16,7 @@ import { BibleVerse } from '@/lib/bibleApi'
 import { BookOpen, Settings, Languages, Monitor } from 'lucide-react'
 import { normalizeSpokenReference } from '@/lib/searchEngine'
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts'
-import { useResizableSidebar } from '@/hooks/useResizableSidebar'
+import { useSidebarState } from '@/hooks/useSidebarState'
 
 function NineDotsIcon({ className }: { className?: string }) {
   return (
@@ -39,31 +39,27 @@ export default function Home() {
   const [selectedVerse, setSelectedVerse] = useState<BibleVerse | null>(null)
   const [secondaryVerse, setSecondaryVerse] = useState<BibleVerse | null>(null)
   const [isLoading, setIsLoading] = useState(false)
-  const [leftSidebarOpen, setLeftSidebarOpen] = useState(false)
-  const [rightSidebarOpen, setRightSidebarOpen] = useState(false)
-  const [leftSidebarCollapsed, setLeftSidebarCollapsed] = useState(false)
-  const [rightSidebarCollapsed, setRightSidebarCollapsed] = useState(false)
-
-  useEffect(() => {
-    const onResize = () => {
-      if (window.innerWidth >= 1024) {
-        setLeftSidebarOpen(true)
-        setRightSidebarOpen(true)
-      } else {
-        setLeftSidebarOpen(false)
-        setRightSidebarOpen(false)
-      }
-    }
-    onResize()
-    window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
-  }, [])
+  const {
+    leftSidebarOpen,
+    setLeftSidebarOpen,
+    rightSidebarOpen,
+    setRightSidebarOpen,
+    isDesktop,
+    leftPanel,
+    rightPanel,
+    toggleLeftSidebar,
+    toggleRightSidebar,
+    workspaceRef,
+    workspaceStyle,
+    leftHandleProps,
+    rightHandleProps,
+  } = useSidebarState()
   const [verseContext, setVerseContext] = useState<{ book: string; chapter: number; verse: number } | null>(null)
   const [moreOptionsOpen, setMoreOptionsOpen] = useState(false)
   const [languageDropdownOpen, setLanguageDropdownOpen] = useState(false)
   const [selectedLanguage, setSelectedLanguage] = useState('English')
   const [activeBottomTab, setActiveBottomTab] = useState<'home' | 'bible' | 'search' | 'related' | 'settings'>('home')
-  const [leftForcedView, setLeftForcedView] = useState<'menu' | 'bible-navigator' | 'notes' | 'settings' | null>(null)
+  const [leftForcedView, setLeftForcedView] = useState<'menu' | 'bible-navigator' | 'notes' | 'settings' | 'playlists' | null>(null)
   const [translation, setTranslation] = useState('kjv')
   const [secondaryTranslation, setSecondaryTranslation] = useState('web')
   const [parallelMode, setParallelMode] = useState(false)
@@ -71,48 +67,8 @@ export default function Home() {
   const [syncId, setSyncId] = useState<string | null>(null)
   const [searchFilters, setSearchFilters] = useState<{ testament?: 'Old' | 'New'; book?: string }>({})
   const [searchError, setSearchError] = useState<string | null>(null)
-  const [lastQuery, setLastQuery] = useState('')
   const [history, setHistory] = useState<BibleVerse[]>([])
   const [historyIdx, setHistoryIdx] = useState(-1)
-
-  // --- Resizable sidebars (desktop only) ---
-  const [isDesktop, setIsDesktop] = useState(false)
-  useEffect(() => {
-    const check = () => setIsDesktop(window.innerWidth >= 1024)
-    check()
-    window.addEventListener('resize', check)
-    return () => window.removeEventListener('resize', check)
-  }, [])
-
-  // Use refs to avoid circular hook dependency for opposite widths
-  const leftWidthRef = useRef(320)
-  const rightWidthRef = useRef(320)
-
-  const leftSidebar = useResizableSidebar({
-    defaultWidth: 320,
-    minWidth: 220,
-    maxWidth: 480,
-    direction: 'left',
-    storageKey: 'leftSidebarWidth',
-    enabled: isDesktop && !leftSidebarCollapsed,
-    mainContentMinWidth: 400,
-    oppositeSidebarWidth: rightSidebarCollapsed ? 56 : rightWidthRef.current,
-  })
-
-  const rightSidebar = useResizableSidebar({
-    defaultWidth: 320,
-    minWidth: 260,
-    maxWidth: 520,
-    direction: 'right',
-    storageKey: 'rightSidebarWidth',
-    enabled: isDesktop && !rightSidebarCollapsed,
-    mainContentMinWidth: 400,
-    oppositeSidebarWidth: leftSidebarCollapsed ? 56 : leftWidthRef.current,
-  })
-
-  // Keep refs in sync with actual widths for next render's max calculation
-  useEffect(() => { leftWidthRef.current = leftSidebar.width }, [leftSidebar.width])
-  useEffect(() => { rightWidthRef.current = rightSidebar.width }, [rightSidebar.width])
 
   useEffect(() => {
     setTranslation(localStorage.getItem('translation') || 'kjv')
@@ -123,6 +79,19 @@ export default function Home() {
   useEffect(() => { localStorage.setItem('translation', translation) }, [translation])
   useEffect(() => { localStorage.setItem('secondaryTranslation', secondaryTranslation) }, [secondaryTranslation])
   useEffect(() => { localStorage.setItem('parallelMode', parallelMode ? '1' : '0') }, [parallelMode])
+
+  // Open a specific sidebar panel when arriving from another page, e.g. /?view=bible-navigator.
+  useEffect(() => {
+    const view = new URLSearchParams(window.location.search).get('view')
+    if (view !== 'bible-navigator' && view !== 'notes' && view !== 'playlists') return
+
+    const frame = requestAnimationFrame(() => {
+      setLeftForcedView(view)
+      setLeftSidebarOpen(true)
+      setActiveBottomTab(view === 'bible-navigator' ? 'bible' : 'home')
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [setLeftSidebarOpen])
 
   const handleVerseSelect = useCallback(async (verse: BibleVerse, opts?: { skipHistory?: boolean }) => {
     setSelectedVerse(verse)
@@ -171,12 +140,17 @@ export default function Home() {
     } catch (error) {
       console.error('Error saving verse:', error)
     }
-  }, [parallelMode, secondaryTranslation, syncId, historyIdx])
+  }, [
+    parallelMode,
+    secondaryTranslation,
+    syncId,
+    historyIdx,
+    setLeftSidebarOpen,
+    setRightSidebarOpen,
+  ])
 
   const handleSearch = useCallback(async (query: string) => {
     setIsLoading(true)
-    setSearchError(null)
-    setLastQuery(query)
     try {
       const normalized = normalizeSpokenReference(query)
       const params = new URLSearchParams({ q: normalized, translation })
@@ -190,6 +164,8 @@ export default function Home() {
         return
       }
       if (data.verses && data.verses.length > 0) {
+        // A valid result clears the warning state (animated border stops).
+        setSearchError(null)
         setSearchedVerses(data.verses)
         // Fire-and-forget verse selection to improve perceived search speed
         handleVerseSelect(data.verses[0]).catch(() => {})
@@ -322,7 +298,7 @@ export default function Home() {
 
         <div className="flex-1 flex justify-center max-w-[320px] mx-auto px-2 items-center gap-1.5 lg:absolute lg:left-1/2 lg:-translate-x-1/2 lg:top-1/2 lg:-translate-y-1/2 lg:w-[300px] xl:w-[320px] lg:max-w-[320px] lg:mx-0 lg:flex-none">
           <div className="flex-1 min-w-0">
-            <SearchBar onSearch={handleSearch} isLoading={isLoading} />
+            <SearchBar onSearch={handleSearch} isLoading={isLoading} error={searchError} onClear={() => setSearchError(null)} />
           </div>
           <VoiceSearchButton onTranscript={handleVoice} />
         </div>
@@ -432,7 +408,12 @@ export default function Home() {
         </>
       )}
 
-      <div className="flex-1 flex overflow-hidden min-w-0" suppressHydrationWarning>
+      <div
+        ref={workspaceRef}
+        style={workspaceStyle}
+        className="flex-1 flex overflow-hidden min-w-0"
+        suppressHydrationWarning
+      >
         <LeftSidebar
           onSelectVerse={handleVerseSelect}
           isLoading={isLoading}
@@ -441,24 +422,19 @@ export default function Home() {
             setLeftSidebarOpen(false)
             setActiveBottomTab('home')
           }}
-          isCollapsed={leftSidebarCollapsed}
-          onToggleCollapse={() => setLeftSidebarCollapsed(!leftSidebarCollapsed)}
+          isCollapsed={isDesktop && leftPanel.collapsed}
+          onToggleCollapse={toggleLeftSidebar}
           forcedView={leftForcedView}
           onViewChange={(v) => setLeftForcedView(v as typeof leftForcedView)}
           activeBottomTab={activeBottomTab}
           onBottomTabChange={handleBottomTab}
-          desktopWidth={isDesktop && !leftSidebarCollapsed ? leftSidebar.width : undefined}
         />
+
+        <div {...leftHandleProps} data-sidebar-resize-handle="left" />
 
         <main id="main-content" className="flex-1 flex flex-col overflow-hidden min-w-0 pb-[96px] lg:pb-0" tabIndex={-1}>
           {/* aria live region for screen readers */}
           <div aria-live="polite" aria-atomic="true" className="sr-only">{selectedVerse ? `${selectedVerse.reference}: ${selectedVerse.text}` : ''}</div>
-          {searchError && (
-            <div className="mx-4 mt-3 px-3 py-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 flex items-start justify-between gap-3 text-xs" role="alert">
-              <span className="text-amber-800 dark:text-amber-200 leading-relaxed">{searchError}</span>
-              <button onClick={() => lastQuery && handleSearch(lastQuery)} className="shrink-0 h-7 px-3 rounded-md bg-amber-600 hover:bg-amber-700 text-white font-medium transition-colors cursor-pointer">Retry</button>
-            </div>
-          )}
           {history.length > 1 && selectedVerse && (
             <div className="mx-4 mt-2 flex items-center gap-1.5 text-xs">
               <button onClick={handleHistoryBack} disabled={!canHistoryBack} className={`h-7 px-2.5 rounded-md border text-xs font-medium cursor-pointer ${canHistoryBack ? 'bg-white dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-700' : 'bg-slate-50 dark:bg-zinc-800/50 border-transparent text-slate-400 cursor-not-allowed'}`}>← Back</button>
@@ -481,6 +457,8 @@ export default function Home() {
           />
         </main>
 
+        <div {...rightHandleProps} data-sidebar-resize-handle="right" />
+
         <VerseSidebar
           currentVerse={selectedVerse ? { reference: selectedVerse.reference, text: selectedVerse.text } : null}
           searchedVerses={searchedVerses}
@@ -497,9 +475,8 @@ export default function Home() {
             setRightSidebarOpen(false)
             if (activeBottomTab === 'related') setActiveBottomTab('home')
           }}
-          isCollapsed={rightSidebarCollapsed}
-          onToggleCollapse={() => setRightSidebarCollapsed(!rightSidebarCollapsed)}
-          desktopWidth={isDesktop && !rightSidebarCollapsed ? rightSidebar.width : undefined}
+          isCollapsed={isDesktop && rightPanel.collapsed}
+          onToggleCollapse={toggleRightSidebar}
         />
       </div>
     </div>

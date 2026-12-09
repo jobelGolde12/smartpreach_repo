@@ -6,6 +6,7 @@ import { BookOpen, Maximize2, Minimize2, ChevronLeft, ChevronRight, Loader2, Hea
 import { addToFavorites, removeFromFavorites, getFavorites, findVerseIdByReference, listPlaylists, addPlaylistItem, saveVerse } from '@/lib/serverActions'
 import { usePreferences } from './PreferencesProvider'
 import { useToast } from './Toast'
+import { getFontFamilyClass, getFontScale } from '@/lib/typography'
 
 interface VerseDisplayProps {
   verse: BibleVerse | null
@@ -85,7 +86,8 @@ export default function VerseDisplay({
   const displayText = translatedText || verse?.text || ''
   const isLongText = displayText.length > 520
 
-  const fontMod = preferences.fontSize === 'large' ? 1.2 : preferences.fontSize === 'small' ? 0.85 : 1
+  const fontMod = getFontScale(preferences.fontSize)
+  const verseFontClass = getFontFamilyClass(preferences.fontFamily)
   // Use inline style for dynamic sizing (Tailwind cannot purge dynamic arbitrary values)
   const getVerseStyle = (): React.CSSProperties => {
     const len = displayText.length
@@ -105,12 +107,17 @@ export default function VerseDisplay({
     return 'leading-[1.45]'
   }
 
-  const getModalFontSizeClass = () => {
+  const getModalVerseStyle = (): React.CSSProperties => {
     const len = displayText.length
-    if (len > 800) return 'text-[15px] sm:text-[17px] md:text-xl lg:text-2xl leading-relaxed'
-    if (len > 550) return 'text-[17px] sm:text-lg md:text-2xl lg:text-[28px] leading-relaxed'
-    if (len > 350) return 'text-[19px] sm:text-xl md:text-[28px] lg:text-[32px] leading-[1.45]'
-    return 'text-[22px] sm:text-2xl md:text-3xl lg:text-4xl leading-[1.4]'
+    let base = 40
+    if (len > 800) base = 22
+    else if (len > 550) base = 26
+    else if (len > 350) base = 30
+    const size = Math.round(base * fontMod)
+    return {
+      fontSize: `clamp(1.05rem, 3.2vw, ${size}px)`,
+      lineHeight: len > 350 ? 1.55 : 1.4,
+    }
   }
 
   // Cache the last checked favorite reference to avoid redundant DB calls
@@ -448,7 +455,8 @@ export default function VerseDisplay({
             </div>
             <div className="relative w-full">
               <blockquote
-                className={`font-serif text-slate-900 dark:text-zinc-100 max-w-4xl mx-auto transition-all duration-200 break-words [overflow-wrap:anywhere] ${getModalFontSizeClass()} ${textVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1'}`}
+                style={getModalVerseStyle()}
+                className={`${verseFontClass} text-slate-900 dark:text-zinc-100 max-w-4xl mx-auto transition-all duration-300 break-words [overflow-wrap:anywhere] ${textVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1'}`}
               >
                 &ldquo;{displayText}&rdquo;
               </blockquote>
@@ -461,7 +469,7 @@ export default function VerseDisplay({
             {parallelMode && secondaryVerse && (
               <div className="mt-8 pt-6 border-t border-slate-200 dark:border-zinc-800 w-full max-w-4xl">
                 <p className="text-xs uppercase tracking-widest text-slate-400 mb-2">{secondaryVerse.reference} (parallel)</p>
-                <blockquote className="font-serif text-lg md:text-xl text-slate-700 dark:text-zinc-300 leading-relaxed">&ldquo;{secondaryVerse.text}&rdquo;</blockquote>
+                <blockquote className={`${verseFontClass} text-lg md:text-xl text-slate-700 dark:text-zinc-300 leading-relaxed`}>&ldquo;{secondaryVerse.text}&rdquo;</blockquote>
               </div>
             )}
           </div>
@@ -513,22 +521,22 @@ export default function VerseDisplay({
             <div className="w-full grid lg:grid-cols-2 gap-6 text-left">
               <div className="relative">
                 <p className="text-[10px] font-semibold tracking-widest uppercase text-slate-400 mb-2">Primary</p>
-                <blockquote style={getVerseStyle()} className={`font-serif text-slate-900 dark:text-zinc-100 transition-all duration-200 break-words [overflow-wrap:anywhere] ${getVerseClass()} ${textVisible ? 'opacity-100' : 'opacity-0'}`}>“{displayText}”</blockquote>
+                <blockquote style={getVerseStyle()} className={`${verseFontClass} text-slate-900 dark:text-zinc-100 transition-all duration-300 break-words [overflow-wrap:anywhere] ${getVerseClass()} ${textVisible ? 'opacity-100' : 'opacity-0'}`}>“{displayText}”</blockquote>
               </div>
               <div className="relative border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-zinc-700 pt-4 lg:pt-0 lg:pl-6">
                 <p className="text-[10px] font-semibold tracking-widest uppercase text-slate-400 mb-2">Parallel – {secondaryVerse.reference}</p>
-                <blockquote className="font-serif text-slate-700 dark:text-zinc-300 text-[16px] md:text-[18px] leading-relaxed break-words [overflow-wrap:anywhere]">“{secondaryVerse.text}”</blockquote>
+                <blockquote className={`${verseFontClass} text-slate-700 dark:text-zinc-300 text-[16px] md:text-[18px] leading-relaxed break-words [overflow-wrap:anywhere]`}>“{secondaryVerse.text}”</blockquote>
               </div>
             </div>
           ) : (
             <div className="relative w-full">
               <blockquote
                 style={getVerseStyle()}
-                className={`font-serif text-slate-900 dark:text-zinc-100 transition-all duration-200 break-words [overflow-wrap:anywhere] ${getVerseClass()} ${textVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1'} ${isLongText ? 'max-h-[42vh] overflow-y-auto custom-scrollbar pr-1 text-left sm:text-center' : ''}`}
+                className={`${verseFontClass} text-slate-900 dark:text-zinc-100 transition-all duration-300 break-words [overflow-wrap:anywhere] ${getVerseClass()} ${textVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1'} ${isLongText ? 'max-h-[42vh] overflow-y-auto custom-scrollbar pr-1 text-left sm:text-center' : ''}`}
               >
-                <span className="text-slate-300 dark:text-zinc-600 font-serif mr-1">“</span>
+                <span className="text-slate-300 dark:text-zinc-600 mr-1">“</span>
                 {displayText}
-                <span className="text-slate-300 dark:text-zinc-600 font-serif ml-1">”</span>
+                <span className="text-slate-300 dark:text-zinc-600 ml-1">”</span>
               </blockquote>
               {isTranslating && (
                 <div className="absolute inset-0 flex items-center justify-center bg-white/70 dark:bg-zinc-900/70">

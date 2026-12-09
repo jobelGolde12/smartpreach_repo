@@ -112,11 +112,11 @@ export default function RootLayout({
                   document.documentElement.classList.remove('dark', 'light');
                   document.documentElement.classList.add(resolvedTheme);
                   if (resolvedTheme === 'dark') {
-                    document.documentElement.style.setProperty('--background', '#0a0a0a');
-                    document.documentElement.style.setProperty('--foreground', '#ededed');
+                    document.documentElement.style.setProperty('--background', '#0a0a0f');
+                    document.documentElement.style.setProperty('--foreground', '#f1f5f9');
                   } else {
                     document.documentElement.style.setProperty('--background', '#ffffff');
-                    document.documentElement.style.setProperty('--foreground', '#171717');
+                    document.documentElement.style.setProperty('--foreground', '#0f172a');
                   }
                 } catch(e) {}
               })();

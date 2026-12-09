@@ -201,7 +201,6 @@ smartpreach/
 │   │   └── PreferencesProvider.tsx
 │   ├── hooks/                    # Custom React hooks
 │   │   ├── useKeyboardShortcuts.ts
-│   │   ├── useResizableSidebar.ts
 │   │   ├── useSpeechRecognition.ts
 │   │   ├── useSidebarState.ts
 │   │   └── useOnlineStatus.ts

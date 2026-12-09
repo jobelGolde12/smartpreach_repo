@@ -1,6 +1,14 @@
 @import "tailwindcss";
 
+/*
+ * SmartPreach lets the user pick Light / Dark / System in Settings. The choice is
+ * applied as a `light` / `dark` class on <html> (see ThemeProvider), so the
+ * `dark:` utilities must follow that class instead of the OS colour preference.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
+  color-scheme: light;
   --background: #ffffff;
   --foreground: #0f172a;
   --muted: #f8fafc;
@@ -19,6 +27,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --background: #0a0a0f;
   --foreground: #f1f5f9;
   --muted: #111827;
@@ -151,62 +160,66 @@ body {
 }
 .dark .skeleton::after { background: linear-gradient(90deg, transparent, rgba(255,255,255,0.06), transparent); }
 
-/* Resizable sidebar handles — draggable divider between panels */
-.resize-handle-left,
-.resize-handle-right {
+/* Resizable workspace panels */
+.smartpreach-sidebar-panel {
+  container-type: inline-size;
+  container-name: smartpreach-sidebar;
+}
+
+@media (min-width: 1024px) {
+  .smartpreach-sidebar-panel.sidebar-panel-collapsed {
+    width: 56px;
+    max-width: 56px;
+    flex-basis: 56px;
+  }
+}
+
+/* Subtle divider with a 12px pointer/touch hit area and zero net layout width */
+.sidebar-resize-handle {
   position: relative;
-  flex-shrink: 0;
-  height: 100%;
   z-index: 41;
+  flex: 0 0 12px;
+  width: 12px;
+  height: 100%;
+  margin-left: -6px;
+  margin-right: -6px;
   cursor: col-resize;
   touch-action: none;
   -webkit-touch-callout: none;
   background: transparent;
+  user-select: none;
 }
 
-/* Visual indicator — 1px divider centered in 12px hit area */
-.resize-handle-left::after,
-.resize-handle-right::after {
+.sidebar-resize-handle::after {
   content: '';
   position: absolute;
   top: 0;
   bottom: 0;
   left: 50%;
-  transform: translateX(-50%);
   width: 1px;
+  transform: translateX(-50%);
   background: transparent;
-  transition: background-color 0.15s ease;
+  transition: background-color 0.15s ease, width 0.15s ease;
   pointer-events: none;
 }
 
-/* Hover: show divider line */
-.resize-handle-left:hover::after,
-.resize-handle-right:hover::after {
+.sidebar-resize-handle:hover {
+  background: rgb(148 163 184 / 0.08);
+}
+
+.sidebar-resize-handle:hover::after {
   background: var(--border-strong, #cbd5e1);
 }
 
-.dark .resize-handle-left:hover::after,
-.dark .resize-handle-right:hover::after {
+.dark .sidebar-resize-handle:hover {
+  background: rgb(51 65 85 / 0.2);
+}
+
+.dark .sidebar-resize-handle:hover::after {
   background: var(--border-strong, #334155);
 }
 
-.resize-handle-left:hover,
-.resize-handle-right:hover {
-  cursor: col-resize;
-  background: rgba(148, 163, 184, 0.08);
-}
-.dark .resize-handle-left:hover,
-.dark .resize-handle-right:hover {
-  background: rgba(51, 65, 85, 0.2);
-}
-
-/* While dragging — global col-resize cursor + active line */
-body[data-resizing='true'] .resize-handle-left::after,
-body[data-resizing='true'] .resize-handle-right::after {
-  background: var(--primary, #2563eb) !important;
-  width: 2px !important;
-}
-
+/* While dragging — global cursor, active line, and no layout transition */
 body[data-resizing='true'] {
   cursor: col-resize !important;
 }
@@ -215,13 +228,45 @@ body[data-resizing='true'] * {
   cursor: col-resize !important;
 }
 
-/* Prevent text selection and pointer events on all children during drag */
+body[data-resizing='true'] .sidebar-resize-handle::after {
+  width: 2px;
+  background: var(--primary, #2563eb);
+}
+
+body[data-resizing='true'] .smartpreach-sidebar-panel {
+  transition: none !important;
+}
+
 body[data-resizing='true'] aside * {
   pointer-events: none;
 }
-body[data-resizing='true'] .resize-handle-left,
-body[data-resizing='true'] .resize-handle-right {
+
+body[data-resizing='true'] .sidebar-resize-handle {
   pointer-events: auto;
+}
+
+/* Compact content follows the panel's own width, not the viewport width */
+@container smartpreach-sidebar (max-width: 259px) {
+  .sidebar-secondary-copy {
+    display: none;
+  }
+}
+
+@container smartpreach-sidebar (max-width: 299px) {
+  .sidebar-library-tab {
+    gap: 0;
+    padding-left: 0.25rem;
+    padding-right: 0.25rem;
+  }
+
+  .sidebar-tab-label,
+  .sidebar-narrow-copy {
+    display: none;
+  }
+
+  .sidebar-library-content {
+    padding: 0.75rem;
+  }
 }
 
 /* Visually hidden but accessible */
@@ -245,4 +290,76 @@ body[data-resizing='true'] .resize-handle-right {
   overflow: visible;
   clip: auto;
   white-space: normal;
+}
+
+/* Settings page: staggered section entrance, dialog motion, and a
+   horizontal chip rail that scrolls without a visible scrollbar. */
+@keyframes settings-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.settings-section {
+  animation: settings-rise 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes settings-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.settings-dialog {
+  animation: settings-dialog-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes settings-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.settings-dialog-backdrop {
+  animation: settings-fade-in 0.18s ease-out both;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-section,
+  .settings-dialog,
+  .settings-dialog-backdrop {
+    animation: none !important;
+  }
+}
+
+/* PowerPoint presentation viewer: fill the stage and centre the deck without
+   ever stretching it (the renderer keeps the deck's own aspect ratio). */
+.presentation-stage .pptxjs-viewer {
+  width: 100%;
+  height: 100%;
+}
+.presentation-stage .pptxjs-stage {
+  height: 100%;
+}
+.presentation-stage .pptxjs-slides {
+  height: 100%;
+  justify-content: center;
 }

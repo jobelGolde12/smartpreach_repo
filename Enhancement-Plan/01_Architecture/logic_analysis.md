@@ -26,3 +26,17 @@
 - Rate limiting uses in-memory Map (not distributed-safe but acceptable for single instance)
 - Sanitization strips control chars and limits length
 - CSP configured in next.config.ts
+
+## Round 2 findings (implemented)
+
+- **Data-access duplication removed.** `POST /api/verses` had its own per-verse save loop while `saveVerse` also existed; both now converge on `saveVerses` (batch), so persistence logic has one implementation for bulk writes.
+- **Schema lifecycle centralized.** Initialization was invoked from three places (route handler, `turso.ts` module load, `serverActions.ts` module load). It is now a single memoized operation, safe to call from any entry point.
+- **Search source ordering.** Local ranked results intentionally keep priority over the upstream API; the fallback now reuses the local result instead of re-querying.
+- **Analytics write path unified.** Two call sites (`logSearch`, `logUsageEvent`) were issuing separate writes for one user action; `logSearchAndEvent` performs both atomically.
+- **Row-to-JSON mapping centralized.** `getAnalytics` now returns plain, normalized records used by both the JSON route and the server-rendered page.
+- **Error surface narrowed.** Internal messages no longer cross the API boundary.
+
+Still intentionally not abstracted:
+
+- Components call server actions directly. With no auth or request context, adding a service/repository layer would add indirection without benefit.
+- `page.tsx` remains one large interactive client component; splitting it is a maintainability choice, not a measured performance win.

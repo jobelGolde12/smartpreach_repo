@@ -21,15 +21,22 @@ export default function SermonOutline({ onSelectVerse }: { onSelectVerse: (ref: 
     const rows = await listSermons() as unknown as { id: number; title: string }[]
     setSermons(rows)
   }
-  useEffect(() => { refresh() }, [])
   useEffect(() => {
-    if (activeId) getSermonWithPoints(activeId).then(d => {
-      if (d) {
-        setPoints((d.points as unknown as Point[]))
-        setPresentIdx(0)
-      }
+    let cancelled = false
+    void listSermons().then((rows) => {
+      if (!cancelled) setSermons(rows as unknown as { id: number; title: string }[])
     })
-    else setPoints([])
+    return () => { cancelled = true }
+  }, [])
+  useEffect(() => {
+    if (!activeId) return
+    let cancelled = false
+    void getSermonWithPoints(activeId).then((sermon) => {
+      if (cancelled || !sermon) return
+      setPoints(sermon.points as unknown as Point[])
+      setPresentIdx(0)
+    })
+    return () => { cancelled = true }
   }, [activeId])
 
   const handleCreate = async () => {
@@ -66,10 +73,10 @@ export default function SermonOutline({ onSelectVerse }: { onSelectVerse: (ref: 
             onKeyDown={e => { if (e.key === 'Enter') handleCreate() }}
             placeholder="New sermon title"
             maxLength={80}
-            className="flex-1 h-8 px-2 text-xs border border-slate-200 dark:border-zinc-700 rounded-lg bg-white dark:bg-zinc-800 outline-none focus:border-slate-300 dark:focus:border-zinc-600"
+            className="flex-1 min-w-0 h-8 px-2 text-xs border border-slate-200 dark:border-zinc-700 rounded-lg bg-white dark:bg-zinc-800 outline-none focus:border-slate-300 dark:focus:border-zinc-600"
             aria-label="New sermon title"
           />
-          <button onClick={handleCreate} disabled={creating || !title.trim()} className="h-8 px-3 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-medium disabled:opacity-50 flex items-center gap-1 cursor-pointer">
+          <button onClick={handleCreate} disabled={creating || !title.trim()} className="h-8 px-3 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-medium disabled:opacity-50 flex items-center gap-1 shrink-0 cursor-pointer">
             <Plus className="w-3 h-3" />Create
           </button>
         </div>
@@ -79,9 +86,9 @@ export default function SermonOutline({ onSelectVerse }: { onSelectVerse: (ref: 
         {sermons.length === 0 && <p className="text-xs text-slate-500 dark:text-zinc-400 text-center py-8">No outlines yet. Create your first sermon above.</p>}
         <div className="space-y-1">
           {sermons.map(s => (
-            <div key={s.id} className={`flex items-center justify-between px-2.5 py-2 rounded-lg border cursor-pointer transition-colors ${activeId === s.id ? 'bg-slate-900 dark:bg-white border-slate-900 dark:border-white text-white dark:text-slate-900' : 'bg-white dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 hover:border-slate-300'}`} onClick={() => setActiveId(s.id)}>
-              <span className="text-xs font-medium truncate">{s.title}</span>
-              <button onClick={e => { e.stopPropagation(); setDeleteTarget({ id: s.id, title: s.title }) }} className="ml-2 text-slate-400 hover:text-red-500 cursor-pointer" aria-label={`Delete ${s.title}`}><Trash2 className="w-3 h-3" /></button>
+            <div key={s.id} className={`flex items-center justify-between px-2.5 py-2 rounded-lg border cursor-pointer transition-colors ${activeId === s.id ? 'bg-slate-900 dark:bg-white border-slate-900 dark:border-white text-white dark:text-slate-900' : 'bg-white dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 hover:border-slate-300'}`} onClick={() => { setPoints([]); setPresentIdx(0); setActiveId(s.id) }}>
+              <span className="flex-1 min-w-0 text-xs font-medium truncate">{s.title}</span>
+              <button onClick={e => { e.stopPropagation(); setDeleteTarget({ id: s.id, title: s.title }) }} className="ml-2 shrink-0 text-slate-400 hover:text-red-500 cursor-pointer" aria-label={`Delete ${s.title}`}><Trash2 className="w-3 h-3" /></button>
             </div>
           ))}
         </div>
@@ -112,16 +119,16 @@ export default function SermonOutline({ onSelectVerse }: { onSelectVerse: (ref: 
                       value={p.verse_reference || ''}
                       onChange={e => savePoint(p, { verse_reference: e.target.value })}
                       placeholder="Verse ref e.g. John 3:16"
-                      className="flex-1 h-6 px-2 text-xs border border-slate-200 dark:border-zinc-600 rounded bg-white dark:bg-zinc-800 outline-none focus:border-slate-300"
+                      className="flex-1 min-w-0 h-6 px-2 text-xs border border-slate-200 dark:border-zinc-600 rounded bg-white dark:bg-zinc-800 outline-none focus:border-slate-300"
                       aria-label={`Point ${idx + 1} verse`}
                     />
-                    {p.verse_reference && <button onClick={() => onSelectVerse(p.verse_reference!)} className="h-6 px-2 rounded bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-800 cursor-pointer" aria-label="Show verse"><Play className="w-3 h-3" /></button>}
+                    {p.verse_reference && <button onClick={() => onSelectVerse(p.verse_reference!)} className="h-6 px-2 rounded bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-800 shrink-0 cursor-pointer" aria-label="Show verse"><Play className="w-3 h-3" /></button>}
                     <button onClick={async () => {
                       await deleteOutlinePoint(p.id)
                       const d = await getSermonWithPoints(activeId)
                       if (d) setPoints(d.points as unknown as Point[])
                       toast('Point removed', 'info')
-                    }} className="h-6 px-1 text-slate-400 hover:text-red-500 cursor-pointer" aria-label="Delete point"><Trash2 className="w-3 h-3" /></button>
+                    }} className="h-6 px-1 shrink-0 text-slate-400 hover:text-red-500 cursor-pointer" aria-label="Delete point"><Trash2 className="w-3 h-3" /></button>
                   </div>
                 </div>
               ))}

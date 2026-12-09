@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   ChevronLeft,
   ChevronRight,
@@ -12,7 +12,6 @@ import {
   Heart,
   History,
   Search,
-  FolderHeart,
   Layers,
 } from 'lucide-react'
 
@@ -25,6 +24,12 @@ interface AiSuggestion {
   reason: string
 }
 
+const LIBRARY_TABS = [
+  { id: 'related' as const, label: 'Related', icon: Sparkles },
+  { id: 'collections' as const, label: 'Collections', icon: Layers },
+  { id: 'saved' as const, label: 'Saved', icon: Heart },
+]
+
 interface VerseSidebarProps {
   currentVerse?: { reference: string; text: string } | null
   onSelectSuggestion?: (reference: string) => void
@@ -34,8 +39,6 @@ interface VerseSidebarProps {
   onToggleCollapse?: () => void
   searchedVerses?: BibleVerse[]
   onSelectVerse?: (verse: BibleVerse) => void
-  /** Desktop width in pixels (controlled by parent for resizing) */
-  desktopWidth?: number
 }
 
 export default function VerseSidebar({
@@ -47,7 +50,6 @@ export default function VerseSidebar({
   onToggleCollapse,
   searchedVerses = [],
   onSelectVerse,
-  desktopWidth,
 }: VerseSidebarProps) {
   const [suggestions, setSuggestions] = useState<AiSuggestion[]>([])
   const [isLoading, setIsLoading] = useState(false)
@@ -61,6 +63,41 @@ export default function VerseSidebar({
 
   const [activeTab, setActiveTab] = useState<'related' | 'collections' | 'saved'>('related')
 
+  const fetchSuggestions = useCallback(async () => {
+    if (!currentVerse?.reference || !currentVerse?.text) return
+
+    setIsLoading(true)
+    setError(null)
+    setSuggestions([])
+
+    try {
+      const res = await fetch('/api/ai-suggestions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          reference: currentVerse.reference,
+          text: currentVerse.text,
+        }),
+      })
+
+      const data = await res.json()
+
+      if (!res.ok) {
+        throw new Error(
+          data.error || 'Failed to get suggestions'
+        )
+      }
+
+      setSuggestions(data.suggestions || [])
+    } catch {
+      setError('Failed to load suggestions')
+    } finally {
+      setIsLoading(false)
+    }
+  }, [currentVerse?.reference, currentVerse?.text])
+
   // Auto-switch to related when search results appear
   useEffect(() => {
     if (searchedVerses.length > 0) setActiveTab('related')
@@ -68,12 +105,12 @@ export default function VerseSidebar({
 
   useEffect(() => {
     if (currentVerse?.reference && currentVerse?.text) {
-      fetchSuggestions()
+      void fetchSuggestions()
     } else {
       setSuggestions([])
       setError(null)
     }
-  }, [currentVerse?.reference, currentVerse?.text])
+  }, [currentVerse?.reference, currentVerse?.text, fetchSuggestions])
 
   useEffect(() => {
     const fetchRecent = async () => {
@@ -129,41 +166,6 @@ export default function VerseSidebar({
     fetchFavorites()
   }, [])
 
-  const fetchSuggestions = async () => {
-    if (!currentVerse?.reference || !currentVerse?.text) return
-
-    setIsLoading(true)
-    setError(null)
-    setSuggestions([])
-
-    try {
-      const res = await fetch('/api/ai-suggestions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          reference: currentVerse.reference,
-          text: currentVerse.text,
-        }),
-      })
-
-      const data = await res.json()
-
-      if (!res.ok) {
-        throw new Error(
-          data.error || 'Failed to get suggestions'
-        )
-      }
-
-      setSuggestions(data.suggestions || [])
-    } catch {
-      setError('Failed to load suggestions')
-    } finally {
-      setIsLoading(false)
-    }
-  }
-
   const showFavorites =
     !loadingFavorites && favorites.length > 0
 
@@ -187,14 +189,19 @@ export default function VerseSidebar({
       )}
 
       <aside
+        id="library-sidebar"
         suppressHydrationWarning
         className={`
+          smartpreach-sidebar-panel smartpreach-right-sidebar
+          ${isCollapsed ? 'sidebar-panel-collapsed' : ''}
+
           bg-white dark:bg-zinc-900
           border-l border-slate-200 dark:border-zinc-800
 
           flex flex-col
           min-w-0
           overflow-hidden
+          shrink-0
 
           transition-[width,transform,flex-basis]
           duration-200
@@ -207,35 +214,11 @@ export default function VerseSidebar({
           lg:h-full
           lg:translate-x-0
 
-          ${
-            isCollapsed
-              ? `
-                w-14
-                shrink-0
-                flex-none
-              `
-              : desktopWidth
-                ? `
-                  w-[88vw]
-                  max-w-[420px]
-
-                  lg:w-auto
-                  lg:max-w-none
-                  lg:shrink-0
-                  lg:grow-0
-                `
-                : `
-                  w-[88vw]
-                  max-w-[420px]
-
-                  lg:w-auto
-                  lg:max-w-none
-                  lg:basis-[20%]
-                  lg:shrink-0
-                  lg:grow-0
-                  lg:min-w-[300px]
-                `
-          }
+          w-[88vw]
+          max-w-[420px]
+          lg:w-[var(--right-sidebar-width)]
+          lg:max-w-none
+          lg:grow-0
 
           ${
             isMobileOpen
@@ -246,12 +229,11 @@ export default function VerseSidebar({
           pb-[88px]
           lg:pb-0
         `}
-        style={desktopWidth && !isCollapsed ? { width: `${desktopWidth}px` } : undefined}
       >
 
         {/* Header + Tabs */}
         <div className="shrink-0 border-b border-slate-200 dark:border-zinc-800">
-          <div className="h-12 px-4 flex items-center justify-between">
+          <div className={`h-12 flex items-center justify-between ${isCollapsed ? 'px-1' : 'px-4'}`}>
             {!isCollapsed ? (
               <>
                 <h2 className="flex items-center gap-2 text-[13px] font-semibold tracking-tight text-slate-900 dark:text-white">
@@ -263,9 +245,9 @@ export default function VerseSidebar({
                     <button
                       type="button"
                       onClick={onToggleCollapse}
-                      className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-500 dark:text-zinc-400 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-zinc-800 dark:hover:text-white transition-colors cursor-pointer"
-                      aria-label="Collapse related sidebar"
-                      title="Collapse sidebar"
+                      className="hidden lg:inline-flex w-8 h-8 items-center justify-center rounded-lg text-slate-500 dark:text-zinc-400 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-zinc-800 dark:hover:text-white transition-colors cursor-pointer"
+                      aria-label="Collapse library sidebar"
+                      title="Collapse library sidebar"
                     >
                       <ChevronRight className="w-4 h-4" />
                     </button>
@@ -285,8 +267,8 @@ export default function VerseSidebar({
                 type="button"
                 onClick={onToggleCollapse}
                 className="mx-auto w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-500 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-                aria-label="Expand related sidebar"
-                title="Expand sidebar"
+                aria-label="Expand library sidebar"
+                title="Expand library sidebar"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -295,11 +277,7 @@ export default function VerseSidebar({
 
           {!isCollapsed && (
             <div role="tablist" aria-label="Right sidebar tabs" className="flex items-stretch gap-0 px-2 pb-0">
-              {([
-                { id: 'related' as const, label: 'Related', icon: Sparkles },
-                { id: 'collections' as const, label: 'Collections', icon: Layers },
-                { id: 'saved' as const, label: 'Saved', icon: Heart },
-              ] as const).map((tab) => {
+              {LIBRARY_TABS.map((tab) => {
                 const isActive = activeTab === tab.id
                 const Icon = tab.icon
                 return (
@@ -307,17 +285,18 @@ export default function VerseSidebar({
                     key={tab.id}
                     role="tab"
                     aria-selected={isActive}
+                    aria-label={tab.label}
                     aria-controls={`panel-${tab.id}`}
                     id={`tab-${tab.id}`}
                     onClick={() => setActiveTab(tab.id)}
-                    className={`flex-1 flex items-center justify-center gap-1.5 h-9 px-2 text-xs font-medium rounded-t-lg border-b-2 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 dark:focus-visible:ring-white focus-visible:ring-offset-1 ${
+                    className={`sidebar-library-tab flex-1 flex items-center justify-center gap-1.5 h-9 px-2 text-xs font-medium rounded-t-lg border-b-2 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 dark:focus-visible:ring-white focus-visible:ring-offset-1 ${
                       isActive
                         ? 'border-slate-900 dark:border-white text-slate-900 dark:text-white bg-slate-50 dark:bg-zinc-800'
                         : 'border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-800/50'
                     }`}
                   >
                     <Icon className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-slate-900 dark:text-white' : 'text-slate-400'}`} />
-                    <span className="truncate">{tab.label}</span>
+                    <span className="sidebar-tab-label truncate">{tab.label}</span>
                   </button>
                 )
               })}
@@ -326,7 +305,7 @@ export default function VerseSidebar({
         </div>
 
         {!isCollapsed ? (
-          <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar p-4">
+          <div className="sidebar-library-content flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar p-4">
             {activeTab === 'collections' && (
               <div id="panel-collections" role="tabpanel" aria-labelledby="tab-collections">
                 <CollectionsPanel
@@ -491,7 +470,7 @@ export default function VerseSidebar({
                   <p className="text-sm font-semibold text-slate-800 dark:text-zinc-100 mb-1.5">
                     Search for a verse
                   </p>
-                  <p className="max-w-[260px] text-xs leading-relaxed text-slate-500 dark:text-zinc-400">
+                  <p className="sidebar-narrow-copy max-w-[260px] text-xs leading-relaxed text-slate-500 dark:text-zinc-400">
                     Type a reference like <span className="font-medium text-slate-700 dark:text-zinc-300">John 3:16</span> or a keyword like <span className="font-medium text-slate-700 dark:text-zinc-300">grace</span> in the search bar above.
                   </p>
                 </div>
@@ -749,6 +728,7 @@ export default function VerseSidebar({
 
                   <p
                     className="
+                      sidebar-narrow-copy
                       max-w-[260px]
                       text-xs
                       leading-relaxed
@@ -765,46 +745,28 @@ export default function VerseSidebar({
             )}
           </div>
         ) : (
-          <div
-            className="
-              flex-1
-              flex flex-col
-              items-center justify-center
-              gap-3
-              py-6
-            "
-          >
-            <div
-              className="
-                w-9 h-9
-                rounded-xl
-
-                bg-slate-100
-                dark:bg-zinc-800
-
-                flex items-center justify-center
-              "
-            >
-              <Network
-                className="
-                  w-4 h-4
-                  text-slate-400
-                "
-              />
-            </div>
-
-            <span
-              className="
-                text-[10px]
-                font-semibold
-                tracking-widest
-                uppercase
-                text-slate-400
-                writing-vertical
-              "
-            >
-              Related
-            </span>
+          <div className="flex-1 flex flex-col items-center gap-2 py-4">
+            {LIBRARY_TABS.map((tab) => {
+              const Icon = tab.icon
+              const isActive = activeTab === tab.id
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`w-9 h-9 inline-flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
+                    isActive
+                      ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
+                      : 'text-slate-500 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                  aria-label={tab.label}
+                  aria-pressed={isActive}
+                  title={tab.label}
+                >
+                  <Icon className="w-4 h-4" aria-hidden="true" />
+                </button>
+              )
+            })}
           </div>
         )}
       </aside>

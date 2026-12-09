@@ -1,5 +1,8 @@
 'use client'
+
 import { X } from 'lucide-react'
+import { useModalDialog } from '@/hooks/useModalDialog'
+
 const SHORTCUTS = [
   { keys: '/', desc: 'Focus search' },
   { keys: 'Ctrl + K', desc: 'Focus search' },
@@ -11,15 +14,34 @@ const SHORTCUTS = [
   { keys: '] / n', desc: 'Next in playlist' },
   { keys: '[ / p', desc: 'Previous in playlist' },
 ]
+
 export default function ShortcutHelpModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const panelRef = useModalDialog<HTMLDivElement>(open, onClose)
+
   if (!open) return null
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-slate-900/40" onClick={onClose} />
-      <div className="relative bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800 w-full max-w-md p-5 shadow-xl">
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="shortcut-help-title"
+        tabIndex={-1}
+        className="relative bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800 w-full max-w-md p-5 shadow-xl outline-none"
+      >
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Keyboard Shortcuts</h2>
-          <button onClick={onClose} className="w-7 h-7 rounded-md hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center justify-center cursor-pointer"><X className="w-4 h-4" /></button>
+          <h2 id="shortcut-help-title" className="text-sm font-semibold text-slate-900 dark:text-white">
+            Keyboard Shortcuts
+          </h2>
+          <button
+            onClick={onClose}
+            className="w-7 h-7 rounded-md hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center justify-center cursor-pointer"
+            aria-label="Close keyboard shortcuts"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
         </div>
         <div className="space-y-2">
           {SHORTCUTS.map(s => (

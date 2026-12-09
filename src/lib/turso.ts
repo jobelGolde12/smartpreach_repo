@@ -1,4 +1,5 @@
 import { createClient } from '@libsql/client'
+import { logger } from './logger'
 
 const TURSO_DATABASE_URL = process.env.TURSO_DATABASE_URL
 const TURSO_AUTH_TOKEN = process.env.TURSO_AUTH_TOKEN
@@ -35,12 +36,35 @@ export function getTursoClient() {
 
 export const turso = getTursoClient()
 
-export async function initializeDatabase() {
+/**
+ * Schema creation is idempotent but expensive: every statement is a network
+ * round trip to Turso. Memoize it so a process pays that cost once instead of
+ * on every request. On failure the memo is cleared so a later call can retry.
+ */
+let schemaReady: Promise<void> | null = null
+
+/** FTS5 is created opportunistically: when the backend does not support it,
+ * keyword search falls back to LIKE instead of failing the whole schema init. */
+let ftsReady = false
+
+export function initializeDatabase(): Promise<void> {
+  if (!schemaReady) {
+    schemaReady = runSchemaInit().catch((error) => {
+      console.error('Failed to initialize database:', error)
+      schemaReady = null
+    })
+  }
+  return schemaReady
+}
+
+async function runSchemaInit(): Promise<void> {
   const db = getTursoClient()
   if (!db) {
     console.warn('Turso client not available, skipping database initialization')
     return
   }
+
+  const startedAt = Date.now()
 
   try {
     await db.execute(`
@@ -185,9 +209,104 @@ export async function initializeDatabase() {
     )`)
     await db.execute(`CREATE INDEX IF NOT EXISTS idx_search_logs_created ON search_logs(created_at)`)
     await db.execute(`CREATE INDEX IF NOT EXISTS idx_usage_events_created ON usage_events(created_at)`)
+
+    await initFullTextSearch(db)
+
+    logger.info('db.schema_ready', { durationMs: Date.now() - startedAt })
   } catch (error) {
-    console.error('Failed to initialize database:', error)
+    // Release the memo so the next call retries instead of caching a broken state.
+    schemaReady = null
+    throw error
   }
+}
+
+type Row = Record<string, unknown>
+
+function mapVerseRow(row: Row) {
+  return {
+    id: row.id as number,
+    book: row.book as string,
+    chapter: row.chapter as number,
+    verse: row.verse as number,
+    text: row.text as string,
+    translation: row.translation as string,
+    reference: row.reference as string,
+    displayed_at: row.displayed_at as number | null,
+    created_at: row.created_at as number,
+  }
+}
+
+/**
+ * Create the FTS5 index (external content over `verses`) and its sync
+ * triggers, then backfill existing rows once. A flag row in
+ * `offline_cache_meta` keeps the rebuild from running on every cold start.
+ */
+async function initFullTextSearch(db: NonNullable<ReturnType<typeof getTursoClient>>) {
+  try {
+    await db.execute(`
+      CREATE VIRTUAL TABLE IF NOT EXISTS verses_fts USING fts5(
+        text, reference, book,
+        content='verses',
+        content_rowid='id',
+        tokenize='unicode61 remove_diacritics 2'
+      )
+    `)
+    await db.execute(`
+      CREATE TRIGGER IF NOT EXISTS verses_fts_ai AFTER INSERT ON verses BEGIN
+        INSERT INTO verses_fts(rowid, text, reference, book)
+        VALUES (new.id, new.text, new.reference, new.book);
+      END
+    `)
+    await db.execute(`
+      CREATE TRIGGER IF NOT EXISTS verses_fts_ad AFTER DELETE ON verses BEGIN
+        INSERT INTO verses_fts(verses_fts, rowid, text, reference, book)
+        VALUES ('delete', old.id, old.text, old.reference, old.book);
+      END
+    `)
+    await db.execute(`
+      CREATE TRIGGER IF NOT EXISTS verses_fts_au AFTER UPDATE ON verses BEGIN
+        INSERT INTO verses_fts(verses_fts, rowid, text, reference, book)
+        VALUES ('delete', old.id, old.text, old.reference, old.book);
+        INSERT INTO verses_fts(rowid, text, reference, book)
+        VALUES (new.id, new.text, new.reference, new.book);
+      END
+    `)
+
+    const flag = await db.execute({
+      sql: `SELECT value FROM offline_cache_meta WHERE key = 'fts_backfilled'`,
+      args: [],
+    })
+    if (flag.rows.length === 0) {
+      const startedAt = Date.now()
+      await db.execute(`INSERT INTO verses_fts(verses_fts) VALUES('rebuild')`)
+      await db.execute({
+        sql: `INSERT OR REPLACE INTO offline_cache_meta (key, value) VALUES ('fts_backfilled', ?)`,
+        args: [String(Date.now())],
+      })
+      logger.info('db.search_index_built', { durationMs: Date.now() - startedAt })
+    }
+
+    ftsReady = true
+    logger.info('db.search_index_ready', { engine: 'fts5' })
+  } catch (error) {
+    ftsReady = false
+    logger.warn('db.search_index_unavailable', {
+      engine: 'fts5',
+      fallback: 'LIKE',
+      error: error instanceof Error ? error.message : String(error),
+    })
+  }
+}
+
+/** Turn free text into a safe FTS5 MATCH expression (quoted prefix terms). */
+function buildFtsMatch(term: string): string | null {
+  const tokens = term
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+    .slice(0, 8)
+  if (tokens.length === 0) return null
+  return tokens.map((token) => `"${token}"*`).join(' ')
 }
 
 export async function searchVersesLocally(keyword: string, limit: number = 20) {
@@ -197,27 +316,57 @@ export async function searchVersesLocally(keyword: string, limit: number = 20) {
       return []
     }
 
-    const searchTerm = `%${keyword}%`
+    const term = keyword.trim()
 
+    // Reference-shaped queries ("John 3:16", "Psalm 23") match the indexed
+    // reference column instead of scanning every verse text with LIKE '%…%'.
+    const isReferenceQuery = /\d/.test(term)
+    if (isReferenceQuery) {
+      const result = await turso.execute({
+        sql: `SELECT id, book, chapter, verse, text, translation, reference, displayed_at, created_at FROM verses
+              WHERE reference LIKE ?
+              ORDER BY displayed_at DESC
+              LIMIT ?`,
+        args: [term, limit],
+      })
+      return result.rows.map((row) => mapVerseRow(row as Row))
+    }
+
+    // Keyword queries hit the FTS5 index (ranked) instead of a full table scan.
+    const match = ftsReady ? buildFtsMatch(term) : null
+    if (match) {
+      try {
+        const result = await turso.execute({
+          sql: `SELECT v.id, v.book, v.chapter, v.verse, v.text, v.translation, v.reference, v.displayed_at, v.created_at
+                FROM verses_fts f
+                JOIN verses v ON v.id = f.rowid
+                WHERE verses_fts MATCH ?
+                ORDER BY f.rank
+                LIMIT ?`,
+          args: [match, limit],
+        })
+        if (result.rows.length > 0) {
+          return result.rows.map((row) => mapVerseRow(row as Row))
+        }
+      } catch (error) {
+        logger.warn('db.search_index_query_failed', {
+          fallback: 'LIKE',
+          error: error instanceof Error ? error.message : String(error),
+        })
+      }
+    }
+
+    // Substring fallback (and path when FTS5 is unavailable): keeps partial
+    // words like "ove" working the way they did before the index existed.
     const result = await turso.execute({
       sql: `SELECT id, book, chapter, verse, text, translation, reference, displayed_at, created_at FROM verses
-            WHERE text LIKE ?
+            WHERE text LIKE ? OR reference LIKE ?
             ORDER BY displayed_at DESC
             LIMIT ?`,
-      args: [searchTerm, limit],
+      args: [`%${term}%`, `${term}%`, limit],
     })
 
-    return result.rows.map((row) => ({
-      id: row.id as number,
-      book: row.book as string,
-      chapter: row.chapter as number,
-      verse: row.verse as number,
-      text: row.text as string,
-      translation: row.translation as string,
-      reference: row.reference as string,
-      displayed_at: row.displayed_at as number | null,
-      created_at: row.created_at as number,
-    }))
+    return result.rows.map((row) => mapVerseRow(row as Row))
   } catch (error) {
     console.error('Error searching verses locally:', error)
     return []

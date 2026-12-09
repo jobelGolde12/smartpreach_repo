@@ -39,6 +39,33 @@ export async function saveVerse(verse: Omit<Verse, 'id' | 'displayed_at' | 'crea
   }
 }
 
+/** Persist several verses in a single write batch (one round trip). */
+export async function saveVerses(verses: Array<Omit<Verse, 'id' | 'displayed_at' | 'created_at'>>) {
+  try {
+    const turso = getTursoClient()
+    if (!turso) {
+      return { success: false, error: 'Database not available' }
+    }
+    if (verses.length === 0) return { success: true }
+
+    await turso.batch(
+      verses.map((verse) => ({
+        sql: `INSERT INTO verses (book, chapter, verse, text, translation, reference)
+              VALUES (?, ?, ?, ?, ?, ?)
+              ON CONFLICT(reference) DO UPDATE SET
+                displayed_at = strftime('%s', 'now')`,
+        args: [verse.book, verse.chapter, verse.verse, verse.text, verse.translation, verse.reference],
+      })),
+      'write'
+    )
+
+    return { success: true }
+  } catch (error) {
+    console.error('Error saving verses:', error)
+    return { success: false, error: 'Failed to save verses' }
+  }
+}
+
 export async function getRecentVerses(limit: number = 10): Promise<Verse[]> {
   try {
     const turso = getTursoClient()
@@ -47,7 +74,7 @@ export async function getRecentVerses(limit: number = 10): Promise<Verse[]> {
     }
 
     const result = await turso.execute({
-      sql: `SELECT * FROM verses
+      sql: `SELECT id, book, chapter, verse, text, translation, reference, displayed_at, created_at FROM verses
             WHERE displayed_at IS NOT NULL
             ORDER BY displayed_at DESC
             LIMIT ?`,
@@ -79,7 +106,8 @@ export async function getFavorites(): Promise<Verse[]> {
     }
 
     const result = await turso.execute({
-      sql: `SELECT v.* FROM verses v
+      sql: `SELECT v.id, v.book, v.chapter, v.verse, v.text, v.translation, v.reference, v.displayed_at, v.created_at
+            FROM verses v
             INNER JOIN favorites f ON v.id = f.verse_id
             ORDER BY f.created_at DESC`,
       args: [],
@@ -158,6 +186,33 @@ export async function removeFromFavorites(verseId: number) {
   }
 }
 
+/**
+ * Record a search and its structured event in one round trip.
+ * Both tables are write-only feed for the analytics dashboard.
+ */
+export async function logSearchAndEvent(query: string, resultCount: number, properties?: Record<string, unknown>) {
+  try {
+    const db = getTursoClient()
+    if (!db) return
+
+    await db.batch(
+      [
+        {
+          sql: `INSERT INTO search_logs (query, result_count) VALUES (?, ?)`,
+          args: [query, resultCount],
+        },
+        {
+          sql: `INSERT INTO usage_events (event_type,payload) VALUES (?,?)`,
+          args: ['search_performed', properties ? JSON.stringify(properties) : null],
+        },
+      ],
+      'write'
+    )
+  } catch (error) {
+    console.error('Error logging search:', error)
+  }
+}
+
 export async function logSearch(query: string, resultCount: number) {
   try {
     const turso = getTursoClient()
@@ -183,14 +238,20 @@ export async function createSermon(title: string, date?: string, series?: string
 export async function listSermons() {
   const db = getTursoClient(); if (!db) return []
   const r = await db.execute({ sql: `SELECT * FROM sermons ORDER BY updated_at DESC`, args: [] })
-  return r.rows as unknown as { id: number; title: string; date: string | null; series: string | null }[]
+  return r.rows.map(row => ({ ...row })) as unknown as { id: number; title: string; date: string | null; series: string | null }[]
 }
 export async function getSermonWithPoints(id: number) {
   const db = getTursoClient(); if (!db) return null
-  const s = await db.execute({ sql: `SELECT * FROM sermons WHERE id=?`, args: [id] })
+  // Independent queries — one batch round trip instead of two sequential ones.
+  const [s, p] = await db.batch([
+    { sql: `SELECT id, title, date, series, created_at, updated_at FROM sermons WHERE id=?`, args: [id] },
+    { sql: `SELECT id, sermon_id, parent_id, position, title, body, verse_reference FROM outline_points WHERE sermon_id=? ORDER BY position ASC`, args: [id] },
+  ])
   if (!s.rows.length) return null
-  const p = await db.execute({ sql: `SELECT * FROM outline_points WHERE sermon_id=? ORDER BY position ASC`, args: [id] })
-  return { sermon: s.rows[0], points: p.rows }
+  return {
+    sermon: { ...s.rows[0] },
+    points: p.rows.map(row => ({ ...row })),
+  }
 }
 export async function upsertOutlinePoint(data: { id?: number; sermon_id: number; title?: string; body?: string; verse_reference?: string; position: number; parent_id?: number | null }) {
   const db = getTursoClient(); if (!db) return { success: false }
@@ -222,21 +283,29 @@ export async function createPlaylist(title: string, description?: string, isSeri
 export async function listPlaylists() {
   const db = getTursoClient(); if (!db) return []
   const r = await db.execute({ sql: `SELECT * FROM playlists ORDER BY updated_at DESC`, args: [] })
-  return r.rows
+  return r.rows.map(row => ({ ...row }))
 }
 export async function getPlaylist(id: number) {
   const db = getTursoClient(); if (!db) return null
-  const p = await db.execute({ sql: `SELECT * FROM playlists WHERE id=?`, args: [id] })
+  const [p, items] = await db.batch([
+    { sql: `SELECT id, title, description, is_series, created_at, updated_at FROM playlists WHERE id=?`, args: [id] },
+    { sql: `SELECT id, playlist_id, position, book, chapter, verse, end_verse, reference, text FROM playlist_items WHERE playlist_id=? ORDER BY position ASC`, args: [id] },
+  ])
   if (!p.rows.length) return null
-  const items = await db.execute({ sql: `SELECT * FROM playlist_items WHERE playlist_id=? ORDER BY position ASC`, args: [id] })
-  return { playlist: p.rows[0], items: items.rows }
+  return {
+    playlist: { ...p.rows[0] },
+    items: items.rows.map(row => ({ ...row })),
+  }
 }
 export async function addPlaylistItem(playlist_id: number, ref: string, book: string, chapter: number, verse: number, text?: string, endVerse?: number) {
   const db = getTursoClient(); if (!db) return { success: false }
   const pos = await db.execute({ sql: `SELECT COALESCE(MAX(position),-1)+1 as nxt FROM playlist_items WHERE playlist_id=?`, args: [playlist_id] })
   const nxt = Number((pos.rows[0] as Record<string, unknown>).nxt)
-  await db.execute({ sql: `INSERT INTO playlist_items (playlist_id,position,book,chapter,verse,end_verse,reference,text) VALUES (?,?,?,?,?,?,?,?)`, args: [playlist_id, nxt, book, chapter, verse, endVerse||null, ref, text||null] })
-  await db.execute({ sql: `UPDATE playlists SET updated_at=strftime('%s','now') WHERE id=?`, args: [playlist_id] })
+  // Insert + touch parent playlist atomically in one round trip.
+  await db.batch([
+    { sql: `INSERT INTO playlist_items (playlist_id,position,book,chapter,verse,end_verse,reference,text) VALUES (?,?,?,?,?,?,?,?)`, args: [playlist_id, nxt, book, chapter, verse, endVerse||null, ref, text||null] },
+    { sql: `UPDATE playlists SET updated_at=strftime('%s','now') WHERE id=?`, args: [playlist_id] },
+  ], 'write')
   return { success: true }
 }
 export async function removePlaylistItem(itemId: number) {
@@ -251,9 +320,15 @@ export async function deletePlaylist(id: number) {
 }
 export async function reorderPlaylistItems(playlistId: number, orderedIds: number[]) {
   const db = getTursoClient(); if (!db) return { success: false }
-  for (let i = 0; i < orderedIds.length; i++) {
-    await db.execute({ sql: `UPDATE playlist_items SET position=? WHERE id=? AND playlist_id=?`, args: [i, orderedIds[i], playlistId] })
-  }
+  if (orderedIds.length === 0) return { success: true }
+  // N updates in one batch instead of N sequential round trips.
+  await db.batch(
+    orderedIds.map((id, i) => ({
+      sql: `UPDATE playlist_items SET position=? WHERE id=? AND playlist_id=?`,
+      args: [i, id, playlistId],
+    })),
+    'write'
+  )
   return { success: true }
 }
 
@@ -268,7 +343,7 @@ export async function createCollection(name: string, description?: string) {
 export async function listCollections() {
   const db = getTursoClient(); if (!db) return []
   const r = await db.execute({ sql: `SELECT * FROM collections ORDER BY created_at DESC`, args: [] })
-  return r.rows
+  return r.rows.map(row => ({ ...row }))
 }
 export async function deleteCollection(id: number) {
   const db = getTursoClient(); if (!db) return { success: false }
@@ -287,8 +362,8 @@ export async function removeVerseFromCollection(collectionId: number, verseId: n
 }
 export async function getVersesByCollection(collectionId: number) {
   const db = getTursoClient(); if (!db) return []
-  const r = await db.execute({ sql: `SELECT v.* FROM verses v JOIN collection_verses cv ON v.id=cv.verse_id WHERE cv.collection_id=? ORDER BY cv.position`, args: [collectionId] })
-  return r.rows
+  const r = await db.execute({ sql: `SELECT v.id, v.book, v.chapter, v.verse, v.text, v.translation, v.reference, v.displayed_at, v.created_at FROM verses v JOIN collection_verses cv ON v.id=cv.verse_id WHERE cv.collection_id=? ORDER BY cv.position`, args: [collectionId] })
+  return r.rows.map(row => ({ ...row }))
 }
 export async function ensureTag(name: string) {
   const db = getTursoClient(); if (!db) return null
@@ -310,26 +385,51 @@ export async function untagVerse(verseId: number, tagId: number) {
 export async function getVerseTags(verseId: number) {
   const db = getTursoClient(); if (!db) return []
   const r = await db.execute({ sql: `SELECT t.* FROM tags t JOIN verse_tags vt ON t.id=vt.tag_id WHERE vt.verse_id=?`, args: [verseId] })
-  return r.rows
+  return r.rows.map(row => ({ ...row }))
 }
 export async function getVersesByTag(tagName: string) {
   const db = getTursoClient(); if (!db) return []
-  const r = await db.execute({ sql: `SELECT v.* FROM verses v JOIN verse_tags vt ON v.id=vt.verse_id JOIN tags t ON t.id=vt.tag_id WHERE t.name=?`, args: [tagName.toLowerCase().trim()] })
-  return r.rows
+  const r = await db.execute({ sql: `SELECT v.id, v.book, v.chapter, v.verse, v.text, v.translation, v.reference, v.displayed_at, v.created_at FROM verses v JOIN verse_tags vt ON v.id=vt.verse_id JOIN tags t ON t.id=vt.tag_id WHERE t.name=?`, args: [tagName.toLowerCase().trim()] })
+  return r.rows.map(row => ({ ...row }))
 }
 
 // ── Feature 10: Analytics ──
 export async function getAnalytics(sinceDays: number = 30) {
   const db = getTursoClient(); if (!db) return { topVerses: [], topQueries: [], byBook: [] }
   const since = Math.floor(Date.now()/1000) - sinceDays*86400
-  const top = await db.execute({ sql: `SELECT reference, book, chapter, verse, count(*) as cnt, max(displayed_at) as last FROM verses WHERE displayed_at>=? GROUP BY reference ORDER BY cnt DESC LIMIT 10`, args: [since] })
-  const queries = await db.execute({ sql: `SELECT query, count(*) as cnt, max(created_at) as last FROM search_logs WHERE created_at>=? GROUP BY query ORDER BY cnt DESC LIMIT 10`, args: [since] })
-  const byBook = await db.execute({ sql: `SELECT book, count(*) as cnt FROM verses WHERE displayed_at>=? GROUP BY book ORDER BY cnt DESC LIMIT 12`, args: [since] })
-  return { topVerses: top.rows, topQueries: queries.rows, byBook: byBook.rows }
+  // Three independent aggregates: one batch round trip instead of three.
+  const [top, queries, byBook] = await db.batch([
+    { sql: `SELECT reference, book, chapter, verse, count(*) as cnt, max(displayed_at) as last FROM verses WHERE displayed_at>=? GROUP BY reference ORDER BY cnt DESC LIMIT 10`, args: [since] },
+    { sql: `SELECT query, count(*) as cnt, max(created_at) as last FROM search_logs WHERE created_at>=? GROUP BY query ORDER BY cnt DESC LIMIT 10`, args: [since] },
+    { sql: `SELECT book, count(*) as cnt FROM verses WHERE displayed_at>=? GROUP BY book ORDER BY cnt DESC LIMIT 12`, args: [since] },
+  ])
+  // Normalize libSQL Row objects into plain serializable records so the result
+  // can cross the server/client boundary (and JSON responses stay stable).
+  return {
+    topVerses: top.rows.map((r) => ({
+      reference: String(r.reference),
+      book: String(r.book),
+      chapter: Number(r.chapter),
+      verse: Number(r.verse),
+      cnt: Number(r.cnt),
+      last: Number(r.last),
+    })),
+    topQueries: queries.rows.map((r) => ({
+      query: String(r.query),
+      cnt: Number(r.cnt),
+      last: Number(r.last),
+    })),
+    byBook: byBook.rows.map((r) => ({ book: String(r.book), cnt: Number(r.cnt) })),
+  }
 }
 export async function logUsageEvent(eventType: string, payload?: Record<string, unknown>) {
   const db = getTursoClient(); if (!db) return
-  await db.execute({ sql: `INSERT INTO usage_events (event_type,payload) VALUES (?,?)`, args: [eventType, payload?JSON.stringify(payload):null] })
+  try {
+    await db.execute({ sql: `INSERT INTO usage_events (event_type,payload) VALUES (?,?)`, args: [eventType, payload?JSON.stringify(payload):null] })
+  } catch (error) {
+    // Analytics must never break a user-facing operation.
+    console.error('Failed to log usage event:', error)
+  }
 }
 
 // ── Feature 05: Presentation sync helpers ──
@@ -341,7 +441,7 @@ export async function createPresentationSession(pin?: string) {
 }
 export async function getSessionState(id: string) {
   const db = getTursoClient(); if (!db) return null
-  const r = await db.execute({ sql: `SELECT * FROM presentation_sessions WHERE id=?`, args: [id] })
+  const r = await db.execute({ sql: `SELECT id, pin_hash, created_at, last_active, state_json FROM presentation_sessions WHERE id=?`, args: [id] })
   return r.rows[0] || null
 }
 export async function updateSessionState(id: string, state: Record<string, unknown>) {

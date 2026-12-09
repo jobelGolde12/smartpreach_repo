@@ -135,3 +135,31 @@ CREATE TABLE IF NOT EXISTS offline_cache_meta (
 
 CREATE INDEX IF NOT EXISTS idx_search_logs_created ON search_logs(created_at);
 CREATE INDEX IF NOT EXISTS idx_usage_events_created ON usage_events(created_at);
+
+-- Full-text keyword search over saved verses. External content keeps the index
+-- in sync with the verses table through the triggers below.
+CREATE VIRTUAL TABLE IF NOT EXISTS verses_fts USING fts5(
+  text, reference, book,
+  content='verses',
+  content_rowid='id',
+  tokenize='unicode61 remove_diacritics 2'
+);
+
+CREATE TRIGGER IF NOT EXISTS verses_fts_ai AFTER INSERT ON verses BEGIN
+  INSERT INTO verses_fts(rowid, text, reference, book)
+  VALUES (new.id, new.text, new.reference, new.book);
+END;
+
+CREATE TRIGGER IF NOT EXISTS verses_fts_ad AFTER DELETE ON verses BEGIN
+  INSERT INTO verses_fts(verses_fts, rowid, text, reference, book)
+  VALUES ('delete', old.id, old.text, old.reference, old.book);
+END;
+
+CREATE TRIGGER IF NOT EXISTS verses_fts_au AFTER UPDATE ON verses BEGIN
+  INSERT INTO verses_fts(verses_fts, rowid, text, reference, book)
+  VALUES ('delete', old.id, old.text, old.reference, old.book);
+  INSERT INTO verses_fts(rowid, text, reference, book)
+  VALUES (new.id, new.text, new.reference, new.book);
+END;
+
+INSERT INTO verses_fts(verses_fts) VALUES('rebuild');

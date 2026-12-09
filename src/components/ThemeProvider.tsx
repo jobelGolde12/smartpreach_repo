@@ -1,18 +1,77 @@
 'use client'
 
-import { createContext, useContext, useEffect, useState } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useSyncExternalStore,
+} from 'react'
 
-type Theme = 'light' | 'dark' | 'system'
+export type Theme = 'light' | 'dark' | 'system'
 
 interface ThemeContextType {
-  theme: Theme | undefined
+  theme: Theme
   setTheme: (theme: Theme) => void
 }
 
 const ThemeContext = createContext<ThemeContextType>({
-  theme: undefined,
+  theme: 'system',
   setTheme: () => {},
 })
+
+const STORAGE_KEY = 'theme'
+
+/**
+ * The theme is a tiny external store so that:
+ * - the server render and the first client render agree (no hydration mismatch),
+ * - the stored choice is read as-is instead of being overwritten on mount,
+ * - `setTheme` writes to storage in the same tick it updates the UI,
+ * - other tabs stay in sync through the `storage` event.
+ */
+let cachedTheme: Theme | null = null
+const listeners = new Set<() => void>()
+
+function isTheme(value: unknown): value is Theme {
+  return value === 'light' || value === 'dark' || value === 'system'
+}
+
+function readStoredTheme(): Theme {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY)
+    if (isTheme(stored)) return stored
+  } catch {
+    // Storage may be unavailable; fall back to the device preference.
+  }
+  return 'system'
+}
+
+function getSnapshot(): Theme {
+  if (cachedTheme === null) cachedTheme = readStoredTheme()
+  return cachedTheme
+}
+
+function getServerSnapshot(): Theme {
+  return 'system'
+}
+
+function subscribe(onStoreChange: () => void): () => void {
+  listeners.add(onStoreChange)
+
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === STORAGE_KEY) {
+      cachedTheme = null
+      onStoreChange()
+    }
+  }
+  window.addEventListener('storage', onStorage)
+
+  return () => {
+    listeners.delete(onStoreChange)
+    window.removeEventListener('storage', onStorage)
+  }
+}
 
 // Helper to get the actual theme value (resolves 'system' to actual theme)
 function getResolvedTheme(theme: Theme): 'light' | 'dark' {
@@ -36,55 +95,48 @@ function applyTheme(theme: Theme) {
   document.documentElement.classList.add(isDark ? 'dark' : 'light')
 
   if (isDark) {
-    document.documentElement.style.setProperty('--background', '#0a0a0a')
-    document.documentElement.style.setProperty('--foreground', '#ededed')
+    document.documentElement.style.setProperty('--background', '#0a0a0f')
+    document.documentElement.style.setProperty('--foreground', '#f1f5f9')
   } else {
     document.documentElement.style.setProperty('--background', '#ffffff')
-    document.documentElement.style.setProperty('--foreground', '#171717')
+    document.documentElement.style.setProperty('--foreground', '#0f172a')
   }
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>('system')
-  const [mounted, setMounted] = useState(false)
+  const theme = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
 
-  // Hydrate stored theme after mount to avoid hydration mismatch
-  useEffect(() => {
+  const setTheme = useCallback((next: Theme) => {
+    cachedTheme = next
     try {
-      const stored = localStorage.getItem('theme') as Theme | null
-      if (stored && (stored === 'light' || stored === 'dark' || stored === 'system')) {
-        setThemeState(stored)
-      }
-    } catch {}
+      localStorage.setItem(STORAGE_KEY, next)
+    } catch {
+      // Ignore unavailable storage.
+    }
+    listeners.forEach((listener) => listener())
   }, [])
 
-  // Apply theme and setup system theme listener
+  // Apply the theme and keep "system" in sync with the device preference.
   useEffect(() => {
-    applyTheme(theme)
-    localStorage.setItem('theme', theme)
-    requestAnimationFrame(() => {
-      setMounted(true)
-    })
+    // Read the authoritative stored value instead of the rendered one: during
+    // hydration React still renders the server snapshot, and applying it would
+    // briefly undo the class that the inline script in the root layout set.
+    applyTheme(getSnapshot())
 
-    // Listen for system theme changes when using 'system' mode
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
     const handleChange = () => {
-      if (theme === 'system') {
-        applyTheme(theme)
-      }
+      if (getSnapshot() === 'system') applyTheme('system')
     }
 
     mediaQuery.addEventListener('change', handleChange)
-    
+
     return () => mediaQuery.removeEventListener('change', handleChange)
   }, [theme])
 
-  const setTheme = (newTheme: Theme) => {
-    setThemeState(newTheme)
-  }
+  const value = useMemo(() => ({ theme, setTheme }), [theme, setTheme])
 
   return (
-    <ThemeContext.Provider value={{ theme: mounted ? theme : undefined, setTheme }}>
+    <ThemeContext.Provider value={value}>
       {children}
     </ThemeContext.Provider>
   )
@@ -93,4 +145,3 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 export function useTheme() {
   return useContext(ThemeContext)
 }
-

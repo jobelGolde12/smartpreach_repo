@@ -375,32 +375,41 @@ describe('Feature 10: Pastor Analytics Dashboard', () => {
   })
 
   it('analytics page has CSV export', async () => {
+    // The dashboard UI lives in the client component; the page is now a Server Component.
     const fs = await import('fs')
-    const page = fs.readFileSync('app/analytics/page.tsx', 'utf8')
-    expect(page).toContain('exportCsv')
-    expect(page).toContain('text/csv')
+    const dashboard = fs.readFileSync('app/analytics/AnalyticsDashboard.tsx', 'utf8')
+    expect(dashboard).toContain('exportCsv')
+    expect(dashboard).toContain('text/csv')
   })
 
   it('analytics page has date range filter', async () => {
     const fs = await import('fs')
-    const page = fs.readFileSync('app/analytics/page.tsx', 'utf8')
-    expect(page).toContain('Last 7 days')
-    expect(page).toContain('Last 30 days')
-    expect(page).toContain('Last 90 days')
+    const dashboard = fs.readFileSync('app/analytics/AnalyticsDashboard.tsx', 'utf8')
+    expect(dashboard).toContain('Last 7 days')
+    expect(dashboard).toContain('Last 30 days')
+    expect(dashboard).toContain('Last 90 days')
   })
 
   it('analytics page shows usage insight', async () => {
     const fs = await import('fs')
+    const dashboard = fs.readFileSync('app/analytics/AnalyticsDashboard.tsx', 'utf8')
+    expect(dashboard).toContain('Insight')
+    expect(dashboard).toContain('most-used book')
+  })
+
+  it('analytics page fetches data on the server, not after mount', async () => {
+    const fs = await import('fs')
     const page = fs.readFileSync('app/analytics/page.tsx', 'utf8')
-    expect(page).toContain('Insight')
-    expect(page).toContain('most-used book')
+    expect(page).toContain('getAnalytics')
+    expect(page).toContain('initialData')
+    expect(page).not.toContain("'use client'")
   })
 
   it('verses POST route logs usage events', async () => {
     const fs = await import('fs')
     const route = fs.readFileSync('app/api/verses/route.ts', 'utf8')
     expect(route).toContain("logUsageEvent('verse_displayed'")
-    expect(route).toContain("import { logUsageEvent }")
+    expect(route).toContain('logUsageEvent')
   })
 
   it('turso schema has usage_events and analytics tables', async () => {

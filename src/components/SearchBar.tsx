@@ -43,8 +43,6 @@ export default function SearchBar({ onSearch, isLoading, error, onClear }: Searc
   const inputRef = useRef<HTMLInputElement>(null)
   const keepFocusRef = useRef(false)
 
-  useEffect(() => { setRecent(loadRecent()) }, [])
-
   // Never let a background search steal focus from the input.
   // The input stays enabled while loading; we only restore focus if focus
   // was dropped entirely (e.g. mobile keyboard dismissal), never if the
@@ -104,6 +102,7 @@ export default function SearchBar({ onSearch, isLoading, error, onClear }: Searc
     if (debounceRef.current) clearTimeout(debounceRef.current)
     setQuery('')
     setHighlight(-1)
+    onClear?.()
     inputRef.current?.focus()
   }
 
@@ -141,6 +140,7 @@ export default function SearchBar({ onSearch, isLoading, error, onClear }: Searc
   }
 
   const showDropdown = focused && dropdownItems.length > 0
+  const hasError = Boolean(error)
 
   return (
     <div ref={containerRef} className="w-full min-w-0 relative">
@@ -158,14 +158,25 @@ export default function SearchBar({ onSearch, isLoading, error, onClear }: Searc
               onFocus={() => { setFocused(true); setRecent(loadRecent()) }}
               onKeyDown={handleKeyDown}
               placeholder="John 3:16 or grace"
-              className="w-full h-9 pl-9 pr-8 text-[13px] sm:text-[13.5px] bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-lg outline-none placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:border-slate-300 dark:focus:border-zinc-600 focus:ring-4 focus:ring-slate-100 dark:focus:ring-zinc-800 transition-all"
+              className={`w-full h-9 pl-9 pr-8 text-[13px] sm:text-[13.5px] bg-white dark:bg-zinc-900 border rounded-lg outline-none placeholder:text-slate-400 dark:placeholder:text-zinc-500 transition-all ${
+                hasError
+                  ? 'search-warning-border border-amber-500 dark:border-amber-500'
+                  : 'border-slate-200 dark:border-zinc-700 focus:border-slate-300 dark:focus:border-zinc-600 focus:ring-4 focus:ring-slate-100 dark:focus:ring-zinc-800'
+              }`}
               aria-label="Search Bible verses"
               autoComplete="off"
               aria-expanded={showDropdown}
               aria-haspopup="listbox"
               aria-controls={showDropdown ? 'search-suggestions' : undefined}
               aria-activedescendant={highlight >= 0 ? `search-opt-${highlight}` : undefined}
+              aria-invalid={hasError || undefined}
+              aria-describedby={hasError ? 'verse-search-error' : undefined}
             />
+            {hasError && (
+              <p id="verse-search-error" role="alert" className="sr-only">
+                {error}
+              </p>
+            )}
             {query ? (
               <button
                 type="button"

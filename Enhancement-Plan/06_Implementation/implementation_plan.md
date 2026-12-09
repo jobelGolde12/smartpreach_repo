@@ -23,3 +23,31 @@
 ## P3 — Low
 - TASK-015: Optimize bundle imports (already targeted)
 - TASK-016: Add `next/link` prefetch hints for major navigation links
+
+---
+
+## Round 2 — implemented in this pass
+
+Prioritized by correctness → reliability → user-visible latency → scalability → maintainability.
+
+### P0 — Critical
+- TASK-006: Memoize schema initialization (24 DDL round trips were running per request) — DONE
+- TASK-007: Reference-indexed local search + eliminate duplicated local query — DONE
+
+### P1 — High
+- TASK-008: Batch analytics writes and run them in `after()` — DONE
+- TASK-009: Batch the three analytics aggregates — DONE
+- TASK-010: Replace N+1 write loops with write batches — DONE
+- TASK-012: Bound the rate-limit map — DONE
+
+### P2 — Medium
+- TASK-011: Remove remaining `SELECT *` reads and batch two-query detail reads — DONE
+- TASK-013: Server-render the analytics dashboard — DONE
+- TASK-014: Generic client-facing API errors — DONE
+
+### P3 — Low / deferred
+- TASK-015: Performance regression tests — DONE
+- Add explicit timeouts/retry to `fetchVerse` and `searchByKeyword` — DEFERRED (needs a product decision on retry semantics)
+- Parallelize offline Bible download with bounded concurrency — DEFERRED (upstream rate-limit risk; documented)
+- FTS5 index for keyword search — DEFERRED (not yet a measured bottleneck at current data volume)
+- Split `app/page.tsx` into hooks — DEFERRED (maintainability only, no measured user impact)

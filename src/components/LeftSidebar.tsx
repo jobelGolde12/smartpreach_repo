@@ -1,8 +1,9 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import Link from 'next/link'
 import { BibleVerse } from '@/lib/bibleApi'
-import { ChevronLeft, ChevronRight, X, BookOpen, Layout, Settings, ListMusic, ScrollText, ArrowLeft } from 'lucide-react'
+import { ChevronLeft, ChevronRight, X, BookOpen, Layout, Settings, ListMusic, ScrollText, ArrowLeft, MonitorPlay } from 'lucide-react'
 import BibleNavigatorContent from './BibleNavigatorContent'
 import SermonOutline from './SermonOutline'
 import PlaylistPanel from './PlaylistPanel'
@@ -19,8 +20,6 @@ interface LeftSidebarProps {
   onViewChange?: (v: SidebarView) => void
   activeBottomTab?: 'home' | 'bible' | 'search' | 'related' | 'settings'
   onBottomTabChange?: (tab: 'home' | 'bible' | 'search' | 'related' | 'settings') => void
-  /** Desktop width in pixels (controlled by parent for resizing) */
-  desktopWidth?: number
 }
 
 type SidebarView = 'menu' | 'bible-navigator' | 'notes' | 'settings' | 'sermons' | 'playlists'
@@ -33,7 +32,6 @@ export default function LeftSidebar({
   onToggleCollapse,
   forcedView,
   onViewChange,
-  desktopWidth,
 }: LeftSidebarProps) {
   const [currentView, setCurrentView] = useState<SidebarView>('menu')
   const [navViewState, setNavViewState] = useState<'books' | 'chapters' | 'verses'>('books')
@@ -58,6 +56,7 @@ export default function LeftSidebar({
     { id: 'bible-navigator' as SidebarView, label: 'Bible Navigator', icon: BookOpen, desc: 'Browse books & chapters' },
     { id: 'sermons' as SidebarView, label: 'Sermon Outlines', icon: ScrollText, desc: 'Outlines & notes' },
     { id: 'playlists' as SidebarView, label: 'Playlists / Series', icon: ListMusic, desc: 'Verse sequences' },
+    { id: 'settings' as SidebarView, label: 'Settings', icon: Settings, desc: 'Appearance & reading' },
   ]
 
   const handleMenuClick = (viewId: SidebarView) => {
@@ -75,16 +74,18 @@ export default function LeftSidebar({
       {isMobileOpen && <div className="fixed inset-0 bg-slate-900/30 backdrop-blur-[1px] z-30 lg:hidden" onClick={onCloseMobile} aria-hidden="true" />}
 
       <aside
+        id="navigation-sidebar"
         suppressHydrationWarning
         className={`
-          ${isCollapsed ? 'w-14' : desktopWidth ? 'w-[85vw] lg:w-auto' : 'w-[85vw] max-w-[320px] lg:w-[320px]'}
+          smartpreach-sidebar-panel smartpreach-left-sidebar
+          ${isCollapsed ? 'sidebar-panel-collapsed' : ''}
+          w-[85vw] max-w-[320px] lg:w-[var(--left-sidebar-width)] lg:max-w-none
           bg-white dark:bg-zinc-900 border-r border-slate-200 dark:border-zinc-800
-          flex flex-col shrink-0 transition-all duration-200
+          flex flex-col shrink-0 transition-[width,transform] duration-200
           lg:translate-x-0 fixed inset-y-0 left-0 z-50 lg:z-40 lg:static
           ${isMobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
           h-full pb-[88px] lg:pb-0
         `}
-        style={desktopWidth && !isCollapsed ? { width: `${desktopWidth}px`, maxWidth: 'none' } : undefined}
       >
         <div className="h-12 px-3 flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 shrink-0 gap-2">
           {!isCollapsed ? (
@@ -121,9 +122,9 @@ export default function LeftSidebar({
                 {onToggleCollapse && (
                   <button
                     onClick={onToggleCollapse}
-                    className="w-7 h-7 inline-flex items-center justify-center rounded-md hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-500 hover:text-slate-700 dark:text-zinc-400 transition-colors cursor-pointer"
-                    aria-label="Collapse sidebar"
-                    title="Collapse sidebar"
+                    className="hidden lg:inline-flex w-7 h-7 items-center justify-center rounded-md hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-500 hover:text-slate-700 dark:text-zinc-400 transition-colors cursor-pointer"
+                    aria-label="Collapse navigation sidebar"
+                    title="Collapse navigation sidebar"
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
@@ -142,7 +143,8 @@ export default function LeftSidebar({
             <button
               onClick={onToggleCollapse}
               className="mx-auto w-7 h-7 inline-flex items-center justify-center rounded-md hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-500 transition-colors cursor-pointer"
-              aria-label="Expand"
+              aria-label="Expand navigation sidebar"
+              title="Expand navigation sidebar"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -159,7 +161,7 @@ export default function LeftSidebar({
                     <button
                       key={item.id}
                       onClick={() => handleMenuClick(item.id)}
-                      className={`w-full flex items-center gap-3 px-3 py-2.5 text-left rounded-lg transition-all duration-150 group cursor-pointer ${
+                      className={`w-full min-w-0 flex items-center gap-3 px-3 py-2.5 text-left rounded-lg transition-all duration-150 group cursor-pointer ${
                         isActive
                           ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
                           : 'text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800'
@@ -170,17 +172,28 @@ export default function LeftSidebar({
                           ? 'text-white dark:text-slate-900'
                           : 'text-slate-500 dark:text-zinc-400 group-hover:text-slate-700 dark:group-hover:text-zinc-200'
                       }`} />
-                      <div className="min-w-0">
-                        <p className={`text-[13px] font-medium leading-none ${
+                      <div className="flex-1 min-w-0">
+                        <p className={`truncate text-[13px] font-medium leading-none ${
                           isActive ? 'text-white dark:text-slate-900' : 'text-slate-900 dark:text-white'
                         }`}>{item.label}</p>
                         {!isActive && (
-                          <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">{item.desc}</p>
+                          <p className="sidebar-secondary-copy truncate text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">{item.desc}</p>
                         )}
                       </div>
                     </button>
                   )
                 })}
+
+                <Link
+                  href="/presentations"
+                  className="w-full min-w-0 flex items-center gap-3 px-3 py-2.5 text-left rounded-lg transition-all duration-150 group text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800"
+                >
+                  <MonitorPlay className="w-4 h-4 shrink-0 text-slate-500 dark:text-zinc-400 group-hover:text-slate-700 dark:group-hover:text-zinc-200" />
+                  <div className="flex-1 min-w-0">
+                    <p className="truncate text-[13px] font-medium leading-none text-slate-900 dark:text-white">Presentations</p>
+                    <p className="sidebar-secondary-copy truncate text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">PowerPoint preaching</p>
+                  </div>
+                </Link>
               </div>
             )}
 
@@ -192,11 +205,35 @@ export default function LeftSidebar({
 
           </div>
         ) : (
-          <div className="flex-1 flex flex-col items-center justify-center gap-2 py-6">
-            <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-zinc-800 flex items-center justify-center">
-              <Layout className="w-4 h-4 text-slate-400" />
-            </div>
-            <span className="text-[10px] font-semibold tracking-widest uppercase text-slate-400 writing-vertical">Menu</span>
+          <div className="flex-1 flex flex-col items-center gap-2 py-4">
+            {menuItems.map((item) => {
+              const Icon = item.icon
+              const isActive = currentView === item.id
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleMenuClick(item.id)}
+                  className={`w-9 h-9 inline-flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
+                    isActive
+                      ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
+                      : 'text-slate-500 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                  aria-label={item.label}
+                  title={item.label}
+                >
+                  <Icon className="w-4 h-4" aria-hidden="true" />
+                </button>
+              )
+            })}
+            <Link
+              href="/presentations"
+              className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-slate-500 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800 hover:text-slate-900 dark:hover:text-white transition-colors"
+              aria-label="Presentations"
+              title="Presentations"
+            >
+              <MonitorPlay className="w-4 h-4" aria-hidden="true" />
+            </Link>
           </div>
         )}
       </aside>

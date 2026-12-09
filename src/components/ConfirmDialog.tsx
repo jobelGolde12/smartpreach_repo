@@ -1,6 +1,7 @@
 'use client'
 
 import { X, AlertTriangle } from 'lucide-react'
+import { useModalDialog } from '@/hooks/useModalDialog'
 
 interface ConfirmDialogProps {
   open: boolean
@@ -23,12 +24,18 @@ export default function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const panelRef = useModalDialog<HTMLDivElement>(open, onCancel)
+
   if (!open) return null
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
       <div className="absolute inset-0 bg-slate-900/40" onClick={onCancel} />
-      <div className="relative bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800 w-full max-w-sm p-5 shadow-xl">
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className="relative bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800 w-full max-w-sm p-5 shadow-xl outline-none"
+      >
         <button
           onClick={onCancel}
           className="absolute top-3 right-3 w-7 h-7 rounded-md hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center justify-center cursor-pointer"

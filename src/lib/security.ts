@@ -21,10 +21,21 @@ export function isValidVerseQuery(q: string): boolean {
 // Not for distributed deployments — upgrade to Redis if needed.
 const buckets = new Map<string, { tokens: number; resetAt: number }>();
 
+// Keep the in-memory bucket map bounded: long-lived processes otherwise grow
+// an entry per IP / rate-limit key forever.
+const MAX_BUCKETS = 5000;
+
+function pruneExpiredBuckets(now: number) {
+  for (const [key, entry] of buckets) {
+    if (now > entry.resetAt) buckets.delete(key);
+  }
+}
+
 export function rateLimit(key: string, max = 30, windowMs = 60_000): { ok: boolean; remaining: number } {
   const now = Date.now();
   const entry = buckets.get(key);
   if (!entry || now > entry.resetAt) {
+    if (buckets.size >= MAX_BUCKETS) pruneExpiredBuckets(now);
     buckets.set(key, { tokens: max - 1, resetAt: now + windowMs });
     return { ok: true, remaining: max - 1 };
   }
