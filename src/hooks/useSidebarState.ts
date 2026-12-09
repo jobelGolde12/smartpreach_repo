@@ -20,6 +20,7 @@ import {
   getCoordinatedRestoreWidths,
   getKeyboardStep,
   getMaxSidebarWidth,
+  isDragMovement,
   parseStoredSidebarWidth,
   type SidebarBounds,
   type SidebarDirection,
@@ -69,6 +70,8 @@ type DragState = {
   initialCollapsed: boolean
   moved: boolean
   frameId: number | null
+  /** Both panels as they were at pointer down, so a cancel can undo everything. */
+  snapshot: Record<SidebarSide, Pick<SidebarPanelState, 'width' | 'collapsed'>>
 }
 
 type GestureState = {
@@ -106,7 +109,31 @@ function persistValue(key: string, value: string): void {
   }
 }
 
+/**
+ * Collapsing or expanding replaces the button that was pressed. Move focus to its
+ * replacement so keyboard users are not dropped back to the top of the page.
+ */
+export function useSidebarToggleFocus(isCollapsed: boolean) {
+  const collapseButtonRef = useRef<HTMLButtonElement>(null)
+  const expandButtonRef = useRef<HTMLButtonElement>(null)
+  const pendingRef = useRef(false)
+
+  useEffect(() => {
+    if (!pendingRef.current) return
+    pendingRef.current = false
+    const target = isCollapsed ? expandButtonRef.current : collapseButtonRef.current
+    target?.focus()
+  }, [isCollapsed])
+
+  const rememberFocus = useCallback((element: Element) => {
+    pendingRef.current = element === document.activeElement
+  }, [])
+
+  return { collapseButtonRef, expandButtonRef, rememberFocus }
+}
+
 export function useSidebarState() {
+  const [layoutReady, setLayoutReady] = useState(false)
   const [leftSidebarOpen, setLeftSidebarOpen] = useState(false)
   const [rightSidebarOpen, setRightSidebarOpen] = useState(false)
   const [isDesktop, setIsDesktop] = useState(false)
@@ -121,6 +148,7 @@ export function useSidebarState() {
   const gestureRef = useRef<GestureState | null>(null)
   const restoreTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const finishDragRef = useRef<() => void>(() => {})
+  const readyFrameRef = useRef<number | null>(null)
   const cancelDragRef = useRef<() => void>(() => {})
   const runtimeRef = useRef<Record<SidebarSide, PanelRuntimeState>>({
     left: {
@@ -173,7 +201,7 @@ export function useSidebarState() {
   const applyViewportWidth = useCallback(() => {
     const workspace = workspaceRef.current
     const nextAvailableWidth = workspace?.clientWidth || window.innerWidth
-    const nextIsDesktop = window.innerWidth >= SIDEBAR_LAYOUT.desktopBreakpoint
+    const nextIsDesktop = window.matchMedia(SIDEBAR_LAYOUT.desktopMediaQuery).matches
 
     const wasDesktop = isDesktopRef.current
 
@@ -283,12 +311,15 @@ export function useSidebarState() {
 
     drag.currentClientX = clientX
 
-    if (drag.initialCollapsed && !drag.moved) {
-      if (Math.abs(clientX - drag.startClientX) < 3) return
+    // A plain click must never resize or overwrite the saved width.
+    if (!drag.moved && !isDragMovement(drag.startClientX, clientX)) return
 
+    if (drag.initialCollapsed && !drag.moved) {
       const restoredWidth = restorePanel(drag.side, undefined, false)
       drag.startWidth = restoredWidth
       drag.startClientX = clientX
+      drag.currentWidth = restoredWidth
+      drag.oppositeWidth = getOppositeWidth(drag.side)
       drag.moved = true
       setLiveWidth(drag.side, restoredWidth)
       return
@@ -310,7 +341,7 @@ export function useSidebarState() {
     drag.shouldCollapse = result.shouldCollapse
     drag.currentWidth = result.width
     setLiveWidth(drag.side, result.width)
-  }, [restorePanel, setLiveWidth])
+  }, [getOppositeWidth, restorePanel, setLiveWidth])
 
   const handlePointerMove = useCallback((event: PointerEvent) => {
     const drag = dragRef.current
@@ -328,7 +359,15 @@ export function useSidebarState() {
     })
   }, [updateDragWidth])
 
-  const stableFinishDrag = useCallback(() => finishDragRef.current(), [])
+  // Only the pointer that started the drag may end it.
+  const stableFinishDrag = useCallback((event: PointerEvent) => {
+    if (event.pointerId !== dragRef.current?.pointerId) return
+    finishDragRef.current()
+  }, [])
+  const stablePointerCancel = useCallback((event: PointerEvent) => {
+    if (event.pointerId !== dragRef.current?.pointerId) return
+    cancelDragRef.current()
+  }, [])
   const stableCancelDrag = useCallback(() => cancelDragRef.current(), [])
   const handleDragKeyDown = useCallback((event: KeyboardEvent) => {
     if (event.key === 'Escape') {
@@ -351,13 +390,15 @@ export function useSidebarState() {
 
     window.removeEventListener('pointermove', handlePointerMove)
     window.removeEventListener('pointerup', stableFinishDrag)
-    window.removeEventListener('pointercancel', stableCancelDrag)
+    window.removeEventListener('pointercancel', stablePointerCancel)
     window.removeEventListener('keydown', handleDragKeyDown)
+    window.removeEventListener('blur', stableCancelDrag)
+    drag.handle.removeEventListener('lostpointercapture', stablePointerCancel)
 
     document.body.removeAttribute('data-resizing')
     document.body.style.userSelect = ''
     dragRef.current = null
-  }, [handleDragKeyDown, handlePointerMove, stableCancelDrag, stableFinishDrag])
+  }, [handleDragKeyDown, handlePointerMove, stableCancelDrag, stableFinishDrag, stablePointerCancel])
 
   const finishDrag = useCallback(() => {
     const drag = dragRef.current
@@ -366,12 +407,15 @@ export function useSidebarState() {
     updateDragWidth(drag.currentClientX)
     const panel = runtimeRef.current[drag.side]
 
-    if (drag.initialCollapsed && !drag.moved) {
-      if (restoreTimerRef.current) clearTimeout(restoreTimerRef.current)
-      restoreTimerRef.current = setTimeout(() => {
-        restorePanel(drag.side)
-        restoreTimerRef.current = null
-      }, 250)
+    if (!drag.moved) {
+      // A click: restore a collapsed panel, leave an expanded one untouched.
+      if (drag.initialCollapsed) {
+        if (restoreTimerRef.current) clearTimeout(restoreTimerRef.current)
+        restoreTimerRef.current = setTimeout(() => {
+          restorePanel(drag.side)
+          restoreTimerRef.current = null
+        }, 250)
+      }
     } else if (drag.shouldCollapse) {
       updatePanelState(drag.side, {
         width: drag.startWidth,
@@ -403,22 +447,17 @@ export function useSidebarState() {
     const drag = dragRef.current
     if (!drag) return
 
-    if (drag.initialCollapsed) {
-      updatePanelState(drag.side, {
-        width: drag.startWidth,
-        collapsed: true,
-      })
-      persistCollapsed(drag.side, true)
-    } else {
-      updatePanelState(drag.side, {
-        width: drag.startWidth,
-        collapsed: false,
-      })
-      setLiveWidth(drag.side, drag.startWidth)
+    if (drag.moved) {
+      for (const side of ['left', 'right'] as const) {
+        const saved = drag.snapshot[side]
+        updatePanelState(side, saved)
+        // The drag wrote the CSS variable directly, so put it back by hand too.
+        if (!saved.collapsed) setLiveWidth(side, saved.width)
+      }
     }
 
     clearDragState()
-  }, [clearDragState, persistCollapsed, setLiveWidth, updatePanelState])
+  }, [clearDragState, setLiveWidth, updatePanelState])
 
   useEffect(() => {
     finishDragRef.current = finishDrag
@@ -432,7 +471,7 @@ export function useSidebarState() {
     side: SidebarSide,
     event: ReactPointerEvent<HTMLDivElement>,
   ) => {
-    if (!isDesktopRef.current) return
+    if (!isDesktopRef.current || dragRef.current) return
     if (!event.isPrimary || event.button !== 0) return
 
     event.preventDefault()
@@ -469,6 +508,10 @@ export function useSidebarState() {
       initialCollapsed: panel.collapsed,
       moved: false,
       frameId: null,
+      snapshot: {
+        left: { width: runtimeRef.current.left.width, collapsed: runtimeRef.current.left.collapsed },
+        right: { width: runtimeRef.current.right.width, collapsed: runtimeRef.current.right.collapsed },
+      },
     }
 
     try {
@@ -481,14 +524,18 @@ export function useSidebarState() {
     document.body.style.userSelect = 'none'
     window.addEventListener('pointermove', handlePointerMove, { passive: false })
     window.addEventListener('pointerup', stableFinishDrag)
-    window.addEventListener('pointercancel', stableCancelDrag)
+    window.addEventListener('pointercancel', stablePointerCancel)
     window.addEventListener('keydown', handleDragKeyDown)
+    window.addEventListener('blur', stableCancelDrag)
+    // Fires after pointerup on a normal release, by which time it is removed.
+    handle.addEventListener('lostpointercapture', stablePointerCancel)
   }, [
     getOppositeWidth,
     handleDragKeyDown,
     handlePointerMove,
     stableCancelDrag,
     stableFinishDrag,
+    stablePointerCancel,
   ])
 
   const handleDoubleClick = useCallback((side: SidebarSide) => {
@@ -508,14 +555,33 @@ export function useSidebarState() {
     side: SidebarSide,
     event: ReactKeyboardEvent<HTMLDivElement>,
   ) => {
+    // Leave modified keys (for example Alt+Arrow history) to the global shortcuts.
+    if (event.altKey || event.ctrlKey || event.metaKey) return
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', ' '].includes(event.key)) return
+
+    // The handle owns these keys: stop them reaching verse navigation on window.
+    event.preventDefault()
+    event.stopPropagation()
+
     const panel = runtimeRef.current[side]
     const step = getKeyboardStep(event.shiftKey)
     const increasing = side === 'left'
       ? event.key === 'ArrowRight'
       : event.key === 'ArrowLeft'
 
+    if (event.key === 'End') {
+      if (panel.collapsed) restorePanel(side)
+      const maxWidth = getMaxSidebarWidth({
+        availableWidth: availableWidthRef.current,
+        oppositeWidth: getOppositeWidth(side),
+        bounds: panel.bounds,
+      })
+      updatePanelState(side, { width: maxWidth, previousWidth: maxWidth })
+      persistWidth(side, maxWidth)
+      return
+    }
+
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-      event.preventDefault()
 
       if (panel.collapsed) {
         if (!increasing) return
@@ -552,15 +618,11 @@ export function useSidebarState() {
     }
 
     if (event.key === 'Home') {
-      event.preventDefault()
       collapsePanel(side)
       return
     }
 
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault()
-      togglePanel(side)
-    }
+    togglePanel(side)
   }, [
     collapsePanel,
     getOppositeWidth,
@@ -603,8 +665,17 @@ export function useSidebarState() {
       // Keep safe defaults when storage is unavailable.
     }
 
-    const frameId = requestAnimationFrame(applyViewportWidth)
-    return () => cancelAnimationFrame(frameId)
+    const frameId = requestAnimationFrame(() => {
+      applyViewportWidth()
+      // Enable width transitions only after the saved layout has been painted.
+      readyFrameRef.current = requestAnimationFrame(() => {
+        readyFrameRef.current = requestAnimationFrame(() => setLayoutReady(true))
+      })
+    })
+    return () => {
+      cancelAnimationFrame(frameId)
+      if (readyFrameRef.current !== null) cancelAnimationFrame(readyFrameRef.current)
+    }
   }, [applyViewportWidth])
 
   useEffect(() => {
@@ -626,8 +697,10 @@ export function useSidebarState() {
       }
       window.removeEventListener('pointermove', handlePointerMove)
       window.removeEventListener('pointerup', stableFinishDrag)
-      window.removeEventListener('pointercancel', stableCancelDrag)
+      window.removeEventListener('pointercancel', stablePointerCancel)
       window.removeEventListener('keydown', handleDragKeyDown)
+      window.removeEventListener('blur', stableCancelDrag)
+      drag?.handle.removeEventListener('lostpointercapture', stablePointerCancel)
       document.body.removeAttribute('data-resizing')
       document.body.style.userSelect = ''
     }
@@ -636,6 +709,7 @@ export function useSidebarState() {
     handlePointerMove,
     stableCancelDrag,
     stableFinishDrag,
+    stablePointerCancel,
   ])
 
   const workspaceStyle = useMemo(() => ({
@@ -701,6 +775,7 @@ export function useSidebarState() {
   }
 
   return {
+    layoutReady,
     leftSidebarOpen,
     setLeftSidebarOpen,
     rightSidebarOpen,

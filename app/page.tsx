@@ -17,6 +17,7 @@ import { BookOpen, Settings, Languages, Monitor } from 'lucide-react'
 import { normalizeSpokenReference } from '@/lib/searchEngine'
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts'
 import { useSidebarState } from '@/hooks/useSidebarState'
+import { SIDEBAR_LAYOUT } from '@/lib/sidebarLayout'
 
 function NineDotsIcon({ className }: { className?: string }) {
   return (
@@ -40,6 +41,7 @@ export default function Home() {
   const [secondaryVerse, setSecondaryVerse] = useState<BibleVerse | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const {
+    layoutReady,
     leftSidebarOpen,
     setLeftSidebarOpen,
     rightSidebarOpen,
@@ -118,7 +120,7 @@ export default function Home() {
       } catch { setSecondaryVerse(null) }
     } else setSecondaryVerse(null)
 
-    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+    if (typeof window !== 'undefined' && !window.matchMedia(SIDEBAR_LAYOUT.desktopMediaQuery).matches) {
       setLeftSidebarOpen(false)
       setRightSidebarOpen(false)
       setActiveBottomTab('home')
@@ -337,8 +339,9 @@ export default function Home() {
       </header>
       {moreOptionsOpen && (
         <>
-          <div onClick={() => { setMoreOptionsOpen(false); setLanguageDropdownOpen(false) }} className="fixed inset-0 z-30" aria-hidden="true" />
-          <div className="fixed right-3 top-[56px] w-64 bg-white dark:bg-zinc-900 rounded-xl shadow-lg border border-slate-200 dark:border-zinc-800 z-40 overflow-hidden">
+          <div onClick={() => { setMoreOptionsOpen(false); setLanguageDropdownOpen(false) }} className="fixed inset-0 z-30 lg:z-[45]" aria-hidden="true" />
+          {/* On desktop this must sit above the sidebars (z-40) and resize handles (z-41). */}
+          <div className="fixed right-3 top-[56px] w-64 bg-white dark:bg-zinc-900 rounded-xl shadow-lg border border-slate-200 dark:border-zinc-800 z-40 lg:z-[46] overflow-hidden">
             <div className="p-2 space-y-1">
               <div
                 className="px-3 py-2.5 flex items-center justify-between gap-3 rounded-lg hover:bg-slate-50 dark:hover:bg-zinc-800 cursor-pointer transition-colors"
@@ -412,6 +415,7 @@ export default function Home() {
         ref={workspaceRef}
         style={workspaceStyle}
         className="flex-1 flex overflow-hidden min-w-0"
+        data-layout-ready={layoutReady}
         suppressHydrationWarning
       >
         <LeftSidebar
@@ -436,11 +440,11 @@ export default function Home() {
           {/* aria live region for screen readers */}
           <div aria-live="polite" aria-atomic="true" className="sr-only">{selectedVerse ? `${selectedVerse.reference}: ${selectedVerse.text}` : ''}</div>
           {history.length > 1 && selectedVerse && (
-            <div className="mx-4 mt-2 flex items-center gap-1.5 text-xs">
+            <div className="mx-4 mt-2 flex flex-wrap items-center gap-1.5 text-xs">
               <button onClick={handleHistoryBack} disabled={!canHistoryBack} className={`h-7 px-2.5 rounded-md border text-xs font-medium cursor-pointer ${canHistoryBack ? 'bg-white dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-700' : 'bg-slate-50 dark:bg-zinc-800/50 border-transparent text-slate-400 cursor-not-allowed'}`}>← Back</button>
               <span className="text-slate-400">{historyIdx + 1} / {history.length}</span>
               <button onClick={handleHistoryForward} disabled={!canHistoryForward} className={`h-7 px-2.5 rounded-md border text-xs font-medium cursor-pointer ${canHistoryForward ? 'bg-white dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-700' : 'bg-slate-50 dark:bg-zinc-800/50 border-transparent text-slate-400 cursor-not-allowed'}`}>Forward →</button>
-              <span className="ml-2 text-slate-400 hidden sm:inline">{history.map(h => h.reference).slice(Math.max(0, historyIdx - 2), historyIdx + 3).join(' · ')}</span>
+              <span className="ml-2 min-w-0 truncate text-slate-400 hidden sm:inline">{history.map(h => h.reference).slice(Math.max(0, historyIdx - 2), historyIdx + 3).join(' · ')}</span>
             </div>
           )}
           <VerseDisplay

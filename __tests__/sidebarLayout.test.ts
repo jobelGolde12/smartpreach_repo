@@ -7,6 +7,7 @@ import {
   getCoordinatedRestoreWidths,
   getKeyboardStep,
   getRestoredSidebarWidth,
+  isDragMovement,
   parseStoredSidebarWidth,
 } from '../src/lib/sidebarLayout'
 
@@ -197,6 +198,13 @@ describe('sidebar layout calculations', () => {
     expect(parseStoredSidebarWidth('100', LEFT_SIDEBAR_BOUNDS)).toBe(220)
     expect(parseStoredSidebarWidth('900', LEFT_SIDEBAR_BOUNDS)).toBe(480)
     expect(parseStoredSidebarWidth('not-a-number', LEFT_SIDEBAR_BOUNDS)).toBeNull()
+  })
+
+  it('treats a press that barely moves as a click, not a drag', () => {
+    expect(isDragMovement(500, 500)).toBe(false)
+    expect(isDragMovement(500, 502)).toBe(false)
+    expect(isDragMovement(500, 503)).toBe(true)
+    expect(isDragMovement(500, 497)).toBe(true)
   })
 
   it('uses larger keyboard increments when Shift is held', () => {

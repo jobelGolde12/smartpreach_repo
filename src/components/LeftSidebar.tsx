@@ -8,6 +8,7 @@ import BibleNavigatorContent from './BibleNavigatorContent'
 import SermonOutline from './SermonOutline'
 import PlaylistPanel from './PlaylistPanel'
 import SettingsPanel from './SettingsPanel'
+import { useSidebarToggleFocus } from '@/hooks/useSidebarState'
 
 interface LeftSidebarProps {
   onSelectVerse: (verse: BibleVerse) => void
@@ -69,6 +70,18 @@ export default function LeftSidebar({
     onViewChange?.('menu')
   }
 
+  const { collapseButtonRef, expandButtonRef, rememberFocus } = useSidebarToggleFocus(isCollapsed)
+  const handleToggle = (element: Element) => {
+    rememberFocus(element)
+    onToggleCollapse?.()
+  }
+  // From the icon rail, open the chosen view and expand so it can be seen.
+  const handleRailClick = (viewId: SidebarView, element: Element) => {
+    setCurrentView(viewId)
+    onViewChange?.(viewId)
+    handleToggle(element)
+  }
+
   return (
     <>
       {isMobileOpen && <div className="fixed inset-0 bg-slate-900/30 backdrop-blur-[1px] z-30 lg:hidden" onClick={onCloseMobile} aria-hidden="true" />}
@@ -121,7 +134,8 @@ export default function LeftSidebar({
               <div className="flex items-center gap-1 shrink-0">
                 {onToggleCollapse && (
                   <button
-                    onClick={onToggleCollapse}
+                    ref={collapseButtonRef}
+                    onClick={(event) => handleToggle(event.currentTarget)}
                     className="hidden lg:inline-flex w-7 h-7 items-center justify-center rounded-md hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-500 hover:text-slate-700 dark:text-zinc-400 transition-colors cursor-pointer"
                     aria-label="Collapse navigation sidebar"
                     title="Collapse navigation sidebar"
@@ -141,7 +155,8 @@ export default function LeftSidebar({
             </>
           ) : (
             <button
-              onClick={onToggleCollapse}
+              ref={expandButtonRef}
+              onClick={(event) => handleToggle(event.currentTarget)}
               className="mx-auto w-7 h-7 inline-flex items-center justify-center rounded-md hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-500 transition-colors cursor-pointer"
               aria-label="Expand navigation sidebar"
               title="Expand navigation sidebar"
@@ -151,8 +166,8 @@ export default function LeftSidebar({
           )}
         </div>
 
-        {!isCollapsed ? (
-          <div className="flex-1 overflow-hidden flex flex-col">
+        {/* Stays mounted while collapsed so the reader's place is not lost. */}
+        <div className={isCollapsed ? 'hidden' : 'flex-1 overflow-hidden flex flex-col'}>
             {currentView === 'menu' && (
               <div className="flex-1 overflow-y-auto custom-scrollbar p-2 space-y-0.5">
                 {menuItems.map((item) => {
@@ -203,8 +218,8 @@ export default function LeftSidebar({
             {currentView === 'playlists' && <PlaylistPanel onSelectVerse={onSelectVerse} currentVerse={null} />}
             {currentView === 'settings' && <SettingsPanel />}
 
-          </div>
-        ) : (
+        </div>
+        {isCollapsed && (
           <div className="flex-1 flex flex-col items-center gap-2 py-4">
             {menuItems.map((item) => {
               const Icon = item.icon
@@ -213,7 +228,7 @@ export default function LeftSidebar({
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => handleMenuClick(item.id)}
+                  onClick={(event) => handleRailClick(item.id, event.currentTarget)}
                   className={`w-9 h-9 inline-flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
                     isActive
                       ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'

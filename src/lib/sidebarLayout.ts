@@ -1,5 +1,8 @@
 export const SIDEBAR_LAYOUT = {
   desktopBreakpoint: 1024,
+  // Same unit as Tailwind's `lg`, so JS and CSS switch layouts together.
+  desktopMediaQuery: '(min-width: 64rem)',
+  dragThreshold: 3,
   centerMinWidth: 360,
   collapsedWidth: 56,
   keyboardStep: 16,
@@ -276,6 +279,11 @@ export function parseStoredSidebarWidth(
   if (!Number.isFinite(parsed)) return null
 
   return clampSidebarWidth(parsed, bounds)
+}
+
+/** A press only counts as a drag once the pointer has travelled this far. */
+export function isDragMovement(startClientX: number, currentClientX: number): boolean {
+  return Math.abs(currentClientX - startClientX) >= SIDEBAR_LAYOUT.dragThreshold
 }
 
 export function getKeyboardStep(shiftKey: boolean): number {

@@ -18,6 +18,7 @@ import {
 import { BibleVerse } from '@/lib/bibleApi'
 import { getRecentVerses, getFavorites } from '@/lib/serverActions'
 import CollectionsPanel from './CollectionsPanel'
+import { useSidebarToggleFocus } from '@/hooks/useSidebarState'
 
 interface AiSuggestion {
   reference: string
@@ -166,6 +167,12 @@ export default function VerseSidebar({
     fetchFavorites()
   }, [])
 
+  const { collapseButtonRef, expandButtonRef, rememberFocus } = useSidebarToggleFocus(isCollapsed)
+  const handleToggle = (element: Element) => {
+    rememberFocus(element)
+    onToggleCollapse?.()
+  }
+
   const showFavorites =
     !loadingFavorites && favorites.length > 0
 
@@ -243,8 +250,9 @@ export default function VerseSidebar({
                 <div className="flex items-center gap-1">
                   {onToggleCollapse && (
                     <button
+                      ref={collapseButtonRef}
                       type="button"
-                      onClick={onToggleCollapse}
+                      onClick={(event) => handleToggle(event.currentTarget)}
                       className="hidden lg:inline-flex w-8 h-8 items-center justify-center rounded-lg text-slate-500 dark:text-zinc-400 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-zinc-800 dark:hover:text-white transition-colors cursor-pointer"
                       aria-label="Collapse library sidebar"
                       title="Collapse library sidebar"
@@ -264,8 +272,9 @@ export default function VerseSidebar({
               </>
             ) : (
               <button
+                ref={expandButtonRef}
                 type="button"
-                onClick={onToggleCollapse}
+                onClick={(event) => handleToggle(event.currentTarget)}
                 className="mx-auto w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-500 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
                 aria-label="Expand library sidebar"
                 title="Expand library sidebar"
@@ -286,6 +295,7 @@ export default function VerseSidebar({
                     role="tab"
                     aria-selected={isActive}
                     aria-label={tab.label}
+                    title={tab.label}
                     aria-controls={`panel-${tab.id}`}
                     id={`tab-${tab.id}`}
                     onClick={() => setActiveTab(tab.id)}
@@ -304,8 +314,8 @@ export default function VerseSidebar({
           )}
         </div>
 
-        {!isCollapsed ? (
-          <div className="sidebar-library-content flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar p-4">
+        {/* Stays mounted while collapsed so the selected collection is not lost. */}
+          <div className={`sidebar-library-content flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar p-4 ${isCollapsed ? 'hidden' : ''}`}>
             {activeTab === 'collections' && (
               <div id="panel-collections" role="tabpanel" aria-labelledby="tab-collections">
                 <CollectionsPanel
@@ -744,7 +754,7 @@ export default function VerseSidebar({
               </div>
             )}
           </div>
-        ) : (
+        {isCollapsed && (
           <div className="flex-1 flex flex-col items-center gap-2 py-4">
             {LIBRARY_TABS.map((tab) => {
               const Icon = tab.icon
@@ -753,7 +763,10 @@ export default function VerseSidebar({
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setActiveTab(tab.id)}
+                  onClick={(event) => {
+                    setActiveTab(tab.id)
+                    handleToggle(event.currentTarget)
+                  }}
                   className={`w-9 h-9 inline-flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
                     isActive
                       ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'

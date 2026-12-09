@@ -166,7 +166,7 @@ body {
   container-name: smartpreach-sidebar;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 64rem) {
   .smartpreach-sidebar-panel.sidebar-panel-collapsed {
     width: 56px;
     max-width: 56px;
@@ -219,6 +219,41 @@ body {
   background: var(--border-strong, #334155);
 }
 
+/* The left hit area sits on the centre side so it never covers the sidebar's scrollbar. */
+.sidebar-resize-handle-left {
+  margin-left: 0;
+  margin-right: -12px;
+}
+
+.sidebar-resize-handle-left::after {
+  left: -1px;
+  transform: none;
+}
+
+/* Wider targets for fingers on tablets and touch laptops */
+@media (pointer: coarse) {
+  .sidebar-resize-handle {
+    flex-basis: 24px;
+    width: 24px;
+    margin-left: -12px;
+    margin-right: -12px;
+  }
+
+  .sidebar-resize-handle-left {
+    margin-left: -8px;
+    margin-right: -16px;
+  }
+
+  .sidebar-resize-handle-left::after {
+    left: 7px;
+  }
+}
+
+/* Apply the saved layout without animating from the defaults */
+[data-layout-ready='false'] .smartpreach-sidebar-panel {
+  transition: none !important;
+}
+
 /* While dragging — global cursor, active line, and no layout transition */
 body[data-resizing='true'] {
   cursor: col-resize !important;
@@ -246,26 +281,30 @@ body[data-resizing='true'] .sidebar-resize-handle {
 }
 
 /* Compact content follows the panel's own width, not the viewport width */
-@container smartpreach-sidebar (max-width: 259px) {
-  .sidebar-secondary-copy {
-    display: none;
-  }
-}
-
-@container smartpreach-sidebar (max-width: 299px) {
-  .sidebar-library-tab {
-    gap: 0;
-    padding-left: 0.25rem;
-    padding-right: 0.25rem;
+/* Desktop only. Queries see the width inside the panel's 1px border, so
+   258px and 298px mean "panel narrower than 260px / 300px". */
+@media (min-width: 64rem) {
+  @container smartpreach-sidebar (max-width: 258px) {
+    .sidebar-secondary-copy {
+      display: none;
+    }
   }
 
-  .sidebar-tab-label,
-  .sidebar-narrow-copy {
-    display: none;
-  }
+  @container smartpreach-sidebar (max-width: 298px) {
+    .sidebar-library-tab {
+      gap: 0;
+      padding-left: 0.25rem;
+      padding-right: 0.25rem;
+    }
 
-  .sidebar-library-content {
-    padding: 0.75rem;
+    .sidebar-tab-label,
+    .sidebar-narrow-copy {
+      display: none;
+    }
+
+    .sidebar-library-content {
+      padding: 0.75rem;
+    }
   }
 }
 

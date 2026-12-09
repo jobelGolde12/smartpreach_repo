@@ -242,6 +242,8 @@ export default function VerseDisplay({
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (isTyping()) return
+      // Arrow keys on a sidebar resize handle must not change the verse.
+      if ((e.target as Element | null)?.closest?.('[role="separator"]')) return
       if (e.key === 'Escape' && isModal) {
         e.preventDefault()
         setIsModal(false)
@@ -317,11 +319,11 @@ export default function VerseDisplay({
   }
 
   const navBar = (
-    <div className="flex items-center justify-between gap-3 pt-4 border-t border-slate-100 dark:border-zinc-800 mt-8">
+    <div className="flex items-center justify-between gap-1 @md:gap-3 pt-4 border-t border-slate-100 dark:border-zinc-800 mt-8">
       <button
         onClick={handlePreviousVerse}
         disabled={!canGoPrevious || isNavigating}
-        className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+        className={`shrink-0 inline-flex items-center gap-1.5 h-8 px-2 @md:px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
           canGoPrevious && !isNavigating
             ? 'bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-700'
             : 'bg-slate-50 dark:bg-zinc-800/50 text-slate-400 dark:text-zinc-500 cursor-not-allowed border border-transparent'
@@ -330,10 +332,10 @@ export default function VerseDisplay({
         title="Previous verse (←)"
       >
         <ChevronLeft className="w-3.5 h-3.5" />
-        <span className="hidden sm:inline">Previous</span>
+        <span className="hidden @md:inline">Previous</span>
       </button>
 
-      <div className="flex items-center gap-1.5 text-xs">
+      <div className="min-w-0 flex flex-wrap items-center justify-center gap-1.5 text-xs">
         <button
           onClick={handleCopy}
           className="inline-flex items-center justify-center w-7 h-7 rounded-full border bg-slate-50 dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white transition-colors cursor-pointer"
@@ -411,8 +413,8 @@ export default function VerseDisplay({
             selectedLanguage
           )}
         </span>
-        <span className="hidden sm:inline text-slate-400 dark:text-zinc-500">•</span>
-        <span className="hidden sm:inline text-slate-500 dark:text-zinc-400">
+        <span className="hidden @md:inline text-slate-400 dark:text-zinc-500">•</span>
+        <span className="hidden @md:inline text-slate-500 dark:text-zinc-400">
           {verse.reference}
         </span>
       </div>
@@ -420,7 +422,7 @@ export default function VerseDisplay({
       <button
         onClick={handleNextVerse}
         disabled={!canGoNext || isNavigating}
-        className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+        className={`shrink-0 inline-flex items-center gap-1.5 h-8 px-2 @md:px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
           canGoNext && !isNavigating
             ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-zinc-100'
             : 'bg-slate-100 dark:bg-zinc-800 text-slate-400 dark:text-zinc-500 cursor-not-allowed'
@@ -428,7 +430,7 @@ export default function VerseDisplay({
         aria-label="Next verse"
         title="Next verse (→)"
       >
-        <span className="hidden sm:inline">Next</span>
+        <span className="hidden @md:inline">Next</span>
         <ChevronRight className="w-3.5 h-3.5" />
       </button>
     </div>
@@ -497,7 +499,7 @@ export default function VerseDisplay({
         </div>
       )}
 
-      <div className="flex-1 bg-white dark:bg-zinc-900 p-4 sm:p-6 md:p-8 lg:p-10 flex flex-col relative overflow-hidden" role="region" aria-label="Verse display" aria-live="polite">
+      <div className="@container flex-1 bg-white dark:bg-zinc-900 p-4 sm:p-6 md:p-8 lg:p-10 flex flex-col relative overflow-hidden" role="region" aria-label="Verse display" aria-live="polite">
         <button
           onClick={toggleModal}
           className="absolute top-3 right-3 sm:top-4 sm:right-4 inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-slate-600 dark:text-zinc-300 transition-colors cursor-pointer"
@@ -518,12 +520,12 @@ export default function VerseDisplay({
           </div>
 
           {parallelMode && secondaryVerse ? (
-            <div className="w-full grid lg:grid-cols-2 gap-6 text-left">
+            <div className="w-full min-h-0 overflow-y-auto custom-scrollbar grid @xl:grid-cols-2 gap-6 text-left">
               <div className="relative">
                 <p className="text-[10px] font-semibold tracking-widest uppercase text-slate-400 mb-2">Primary</p>
                 <blockquote style={getVerseStyle()} className={`${verseFontClass} text-slate-900 dark:text-zinc-100 transition-all duration-300 break-words [overflow-wrap:anywhere] ${getVerseClass()} ${textVisible ? 'opacity-100' : 'opacity-0'}`}>“{displayText}”</blockquote>
               </div>
-              <div className="relative border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-zinc-700 pt-4 lg:pt-0 lg:pl-6">
+              <div className="relative border-t @xl:border-t-0 @xl:border-l border-slate-200 dark:border-zinc-700 pt-4 @xl:pt-0 @xl:pl-6">
                 <p className="text-[10px] font-semibold tracking-widest uppercase text-slate-400 mb-2">Parallel – {secondaryVerse.reference}</p>
                 <blockquote className={`${verseFontClass} text-slate-700 dark:text-zinc-300 text-[16px] md:text-[18px] leading-relaxed break-words [overflow-wrap:anywhere]`}>“{secondaryVerse.text}”</blockquote>
               </div>
