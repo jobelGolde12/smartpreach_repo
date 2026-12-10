@@ -213,8 +213,7 @@ export default function VerseSidebar({
           transition-[width,transform,flex-basis]
           duration-200
 
-          fixed inset-y-0 right-0 z-50
-          h-full
+          fixed top-0 bottom-[calc(68px+env(safe-area-inset-bottom))] right-0 z-50
 
           lg:static
           lg:z-40
@@ -233,8 +232,6 @@ export default function VerseSidebar({
               : 'translate-x-full lg:translate-x-0'
           }
 
-          pb-[88px]
-          lg:pb-0
         `}
       >
 

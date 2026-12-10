@@ -20,5 +20,5 @@ Per panel: `width`, `collapsed`, `previousWidth` (`runtimeRef` mirrors React sta
 - No cross-tab sync. Not planned.
 
 ## Future tasks
-- [ ] T02 protect preferred width
-- [ ] T11 no animated jump on load
+- [x] T02 protect preferred width
+- [x] T11 no animated jump on load

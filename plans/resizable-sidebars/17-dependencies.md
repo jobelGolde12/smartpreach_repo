@@ -22,4 +22,4 @@ The custom hook works and is tested at the maths level.
 Sources: https://npmjs.com/package/react-resizable-panels · https://central.sonatype.com/artifact/org.mvnpm/react-resizable-panels/
 
 ## Owner decision
-- [ ] D3: allow Playwright as a dev dependency
+- [x] D3: allow Playwright as a dev dependency (installed as `@playwright/test`; dev only)

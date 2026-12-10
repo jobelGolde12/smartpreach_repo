@@ -30,5 +30,5 @@ Handle: `width:12px; margin:0 -6px`, so 6px overlaps each neighbour. The left si
 - Centre and header use viewport variants, which do not react to sidebar width.
 
 ## Open verification
-- [ ] Confirm F03 in a browser
-- [ ] Confirm F07 in a browser, and whether it also happens on `main`
+- [x] Confirm F03 in a browser (sidebar 0–56px, left handle 56–68px; scrollbar no longer covered)
+- [x] Confirm F07 in a browser (menu paints above sidebars; whether it also happens on `main` was not checked)

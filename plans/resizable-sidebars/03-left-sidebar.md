@@ -29,7 +29,7 @@ Header `h-12 px-3`; body is either the menu / sub-view or a rail of `w-9 h-9` ic
 - **F08:** move focus to the replacement chevron.
 
 ## Future tasks
-- [ ] T03 rail activation
-- [ ] T05 preserve content
-- [ ] T08 focus handoff
+- [x] T03 rail activation (rail restored; icon expands and opens its view)
+- [x] T05 preserve content
+- [x] T08 focus handoff
 - [ ] Check Settings sub-view and chapter grid at 220px

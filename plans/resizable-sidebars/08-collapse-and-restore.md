@@ -22,5 +22,5 @@ Example: `width 340, collapsed false, previousWidth 340` → collapse → effect
 - There is no preview that release will collapse. Optional; not planned.
 
 ## Owner decisions (recommendation first)
-- [ ] D1: rail icon expands the panel (vs. opens a flyout)
-- [ ] D2: keep single-click-on-collapsed-divider restore (vs. require double-click)
+- [x] D1: rail icon expands the panel (vs. opens a flyout)
+- [x] D2: keep single-click-on-collapsed-divider restore (vs. require double-click)

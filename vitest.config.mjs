@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config'
+import { configDefaults, defineConfig } from 'vitest/config'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
@@ -13,5 +13,7 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
+    // Playwright specs are run by `npx playwright test`, not Vitest.
+    exclude: [...configDefaults.exclude, 'tests/e2e/**'],
   },
 })

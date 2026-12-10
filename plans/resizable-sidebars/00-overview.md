@@ -35,6 +35,11 @@ Pointer-event resize, collapse threshold, chevron / double-click / keyboard coll
 | `npm run build` | not run |
 | Browser behaviour | not tested |
 
+## Implementation result 2026-12-10
+All P0–P3 tasks are implemented. Final checks: `npm test` 111/111, `tsc` exit 0, `eslint` 0 errors on feature files, `npm run build` success, Playwright 54 total on Chromium: 53 pass, 1 flaky parallel-mode reload test (passes on retry), including 10 sidebar behaviour tests. Touch, screen-reader, other-browser, full viewport-matrix, edge-case and performance checks remain open; see `19-implementation-checklist.md`.
+
+One planning deviation in the working tree was corrected: the left sidebar had been reduced to a fully hidden 0px panel without its rail, contrary to T03 and `08-collapse-and-restore.md`. The 56px rail with expand-on-activate icons is restored.
+
 ## Findings register
 Evidence: **Code** = follows directly from reading the source. **Inferred** = geometry or CSS reasoning; confirm in a browser first. Nothing below has been reproduced in a browser.
 

@@ -34,6 +34,7 @@ describe('resizable sidebar integration contracts', () => {
     expect(leftSidebarSource).toContain('Collapse navigation sidebar')
     expect(leftSidebarSource).toContain('Expand navigation sidebar')
     expect(leftSidebarSource).toContain('aria-label={item.label}')
+    expect(stylesSource).toContain('.smartpreach-sidebar-panel.sidebar-panel-collapsed')
 
     expect(rightSidebarSource).toContain('Collapse library sidebar')
     expect(rightSidebarSource).toContain('Expand library sidebar')

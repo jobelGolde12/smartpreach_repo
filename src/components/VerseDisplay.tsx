@@ -242,6 +242,8 @@ export default function VerseDisplay({
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (isTyping()) return
+      // A sidebar handle already consumed this key (resize, collapse, cancel).
+      if (e.defaultPrevented) return
       // Arrow keys on a sidebar resize handle must not change the verse.
       if ((e.target as Element | null)?.closest?.('[role="separator"]')) return
       if (e.key === 'Escape' && isModal) {
@@ -499,57 +501,60 @@ export default function VerseDisplay({
         </div>
       )}
 
-      <div className="@container flex-1 bg-white dark:bg-zinc-900 p-4 sm:p-6 md:p-8 lg:p-10 flex flex-col relative overflow-hidden" role="region" aria-label="Verse display" aria-live="polite">
+      <div className="@container flex-1 bg-white dark:bg-zinc-900 flex flex-col relative overflow-hidden" role="region" aria-label="Verse display" aria-live="polite">
         <button
           onClick={toggleModal}
-          className="absolute top-3 right-3 sm:top-4 sm:right-4 inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-slate-600 dark:text-zinc-300 transition-colors cursor-pointer"
+          className="absolute top-3 right-3 @md:top-4 @md:right-4 z-10 inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-slate-600 dark:text-zinc-300 transition-colors cursor-pointer"
           aria-label="Enter fullscreen"
           title="Fullscreen (F)"
         >
           <Maximize2 className="w-4 h-4" aria-hidden="true" />
         </button>
 
-        <div className="flex-1 min-h-0 flex flex-col items-center justify-center text-center max-w-3xl mx-auto w-full py-6">
-          <div className="mb-5">
-            <p className="text-[11px] font-semibold tracking-[0.18em] uppercase text-slate-500 dark:text-zinc-400 mb-2">
-              {verse.book_name}
-            </p>
-            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
-              Chapter {verse.chapter} : {verse.verse}
-            </h1>
+        {/* Padding and type follow the centre's own width, not the viewport's. */}
+        <div className="flex-1 min-h-0 flex flex-col p-4 @md:p-6 @lg:p-8 @3xl:p-10">
+          <div className="flex-1 min-h-0 flex flex-col items-center justify-center text-center max-w-3xl mx-auto w-full py-6">
+            <div className="mb-5">
+              <p className="text-[11px] font-semibold tracking-[0.18em] uppercase text-slate-500 dark:text-zinc-400 mb-2">
+                {verse.book_name}
+              </p>
+              <h1 className="text-xl @md:text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
+                Chapter {verse.chapter} : {verse.verse}
+              </h1>
+            </div>
+
+            {parallelMode && secondaryVerse ? (
+              <div className="w-full min-h-0 overflow-y-auto custom-scrollbar grid @xl:grid-cols-2 gap-6 text-left">
+                <div className="relative">
+                  <p className="text-[10px] font-semibold tracking-widest uppercase text-slate-400 mb-2">Primary</p>
+                  <blockquote style={getVerseStyle()} className={`${verseFontClass} text-slate-900 dark:text-zinc-100 transition-all duration-300 break-words [overflow-wrap:anywhere] ${getVerseClass()} ${textVisible ? 'opacity-100' : 'opacity-0'}`}>“{displayText}”</blockquote>
+                </div>
+                <div className="relative border-t @xl:border-t-0 @xl:border-l border-slate-200 dark:border-zinc-700 pt-4 @xl:pt-0 @xl:pl-6">
+                  <p className="text-[10px] font-semibold tracking-widest uppercase text-slate-400 mb-2">Parallel – {secondaryVerse.reference}</p>
+                  <blockquote className={`${verseFontClass} text-slate-700 dark:text-zinc-300 text-[16px] md:text-[18px] leading-relaxed break-words [overflow-wrap:anywhere]`}>“{secondaryVerse.text}”</blockquote>
+                </div>
+              </div>
+            ) : (
+              <div className="relative w-full">
+                <blockquote
+                  style={getVerseStyle()}
+                  className={`${verseFontClass} text-slate-900 dark:text-zinc-100 transition-all duration-300 break-words [overflow-wrap:anywhere] ${getVerseClass()} ${textVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1'} ${isLongText ? 'max-h-[42vh] overflow-y-auto custom-scrollbar pr-1 text-left @md:text-center' : ''}`}
+                >
+                  <span className="text-slate-300 dark:text-zinc-600 mr-1">“</span>
+                  {displayText}
+                  <span className="text-slate-300 dark:text-zinc-600 ml-1">”</span>
+                </blockquote>
+                {isTranslating && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-white/70 dark:bg-zinc-900/70">
+                    <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
-          {parallelMode && secondaryVerse ? (
-            <div className="w-full min-h-0 overflow-y-auto custom-scrollbar grid @xl:grid-cols-2 gap-6 text-left">
-              <div className="relative">
-                <p className="text-[10px] font-semibold tracking-widest uppercase text-slate-400 mb-2">Primary</p>
-                <blockquote style={getVerseStyle()} className={`${verseFontClass} text-slate-900 dark:text-zinc-100 transition-all duration-300 break-words [overflow-wrap:anywhere] ${getVerseClass()} ${textVisible ? 'opacity-100' : 'opacity-0'}`}>“{displayText}”</blockquote>
-              </div>
-              <div className="relative border-t @xl:border-t-0 @xl:border-l border-slate-200 dark:border-zinc-700 pt-4 @xl:pt-0 @xl:pl-6">
-                <p className="text-[10px] font-semibold tracking-widest uppercase text-slate-400 mb-2">Parallel – {secondaryVerse.reference}</p>
-                <blockquote className={`${verseFontClass} text-slate-700 dark:text-zinc-300 text-[16px] md:text-[18px] leading-relaxed break-words [overflow-wrap:anywhere]`}>“{secondaryVerse.text}”</blockquote>
-              </div>
-            </div>
-          ) : (
-            <div className="relative w-full">
-              <blockquote
-                style={getVerseStyle()}
-                className={`${verseFontClass} text-slate-900 dark:text-zinc-100 transition-all duration-300 break-words [overflow-wrap:anywhere] ${getVerseClass()} ${textVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1'} ${isLongText ? 'max-h-[42vh] overflow-y-auto custom-scrollbar pr-1 text-left sm:text-center' : ''}`}
-              >
-                <span className="text-slate-300 dark:text-zinc-600 mr-1">“</span>
-                {displayText}
-                <span className="text-slate-300 dark:text-zinc-600 ml-1">”</span>
-              </blockquote>
-              {isTranslating && (
-                <div className="absolute inset-0 flex items-center justify-center bg-white/70 dark:bg-zinc-900/70">
-                  <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
-                </div>
-              )}
-            </div>
-          )}
+          {navBar}
         </div>
-
-        {navBar}
       </div>
     </>
   )

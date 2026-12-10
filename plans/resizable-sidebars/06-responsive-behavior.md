@@ -33,6 +33,6 @@ Ranges reflect an optional 15px scrollbar gutter. With both panels saved at 480 
 - F15: either use `window.matchMedia('(min-width: 64rem)')` in the hook, or leave and document.
 
 ## Open verification
-- [ ] Check all 13 widths in a browser
+- [ ] Check all 13 widths in a browser (375, 390, 820, 1024, 1280, 1440 checked)
 - [ ] Check phone landscape and 125–200% zoom
-- [ ] T12 align the JS breakpoint (F15)
+- [x] T12 align the JS breakpoint (F15)

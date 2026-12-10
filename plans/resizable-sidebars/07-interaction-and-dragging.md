@@ -26,8 +26,8 @@ Fix: call `stopPropagation` for keys the handle consumes, and make the `VerseDis
 Arrows ±16 · Shift+Arrows ±32 · Home collapse · End maximum · Enter/Space toggle · Escape cancels a pointer drag.
 
 ## Future tasks
-- [ ] T01 F01
-- [ ] T02 F05
-- [ ] T06 F09
-- [ ] T07 F10
-- [ ] T09 F16
+- [x] T01 F01
+- [x] T02 F05
+- [x] T06 F09
+- [x] T07 F10
+- [x] T09 F16

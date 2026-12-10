@@ -1,5 +1,8 @@
 # Resizable / Collapsible Sidebars Checklist
 
+> Historical record. `plans/resizable-sidebars/` supersedes this list: its browser checks were not re-run
+> during that audit, and the current verified state is recorded in `plans/resizable-sidebars/19-implementation-checklist.md`.
+
 ## Task 1: Pure Layout Calculations
 
 - [x] Add failing Vitest coverage for width fitting, drag direction, limits, collapse threshold, and restore clamping.

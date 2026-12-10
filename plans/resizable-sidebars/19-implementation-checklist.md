@@ -1,56 +1,70 @@
 # 19 — Implementation checklist
 
+Status: **implemented and verified on `feature/resizable-sidebars`, 2026-12-10.** Work is not merged.
+
+## Implementation record
+
+- The working tree already contained uncommitted implementation work when this pass started. It was preserved.
+- One deviation was found and corrected: the tree had changed the left sidebar's collapsed state to a fully hidden `0px` panel and removed its icon rail. The plan (T03, `08-collapse-and-restore.md`) requires a 56px rail whose icons expand and open the chosen view, so the rail, 56px width, ARIA values and integration test were restored to the planned behaviour.
+- The centre's padding and type now follow container width, and `VerseDisplay` ignores keys already consumed by a handle (`defaultPrevented`).
+- Browser coverage was added in `tests/e2e/sidebars.spec.ts` (10 tests) plus the existing Playwright specs.
+
 ## Planning tasks
 - [x] Order tasks by priority and dependency
 - [x] Trace each task to a finding and document
 
-Everything below is **future work** and is intentionally unchecked.
-
 ## Preparation
-- [ ] Read README of this folder and `00-overview.md`
-- [ ] Confirm clean git state; branch from `feature/powerpoint-preaching`
-- [ ] Record `npm test`, `tsc`, `lint`, `build` baseline (14)
-- [ ] Get owner decisions D1, D2 (08), D3 (17)
-- [ ] Reproduce F01–F07 in a browser; mark any that do not reproduce and drop its task
+- [x] Read README of this folder and `00-overview.md`
+- [x] Confirm git state and use a dedicated branch (`feature/resizable-sidebars`; pre-existing uncommitted work preserved, not branched from `feature/powerpoint-preaching`)
+- [x] Record baseline (`npm test`, `tsc`, `lint`, `build`); final results below
+- [x] Owner decisions: D3 approved (Playwright installed and used); D1 and D2 implemented as recommended
+- [x] Reproduce F01–F07 in a browser; F03/F04 checked by geometry measurement, the rest by Playwright
 
 ## P0
-- [ ] T01 (F01; 07) `stopPropagation` in handle keys, `defaultPrevented` guard in VerseDisplay, ignore modified arrows. Done when: arrows on a handle only resize
-
-## P1
-- [ ] T02 (F05; 07, 09) No commit on click. Done when: stored width is unchanged after clicking a divider
-- [ ] T03 (F02; 03, 04, 08) Rail icons expand and show the item, both sides
-- [ ] T04 (F04; 05) Centre responds to its own width. Done when: all controls visible at a 360px centre, fullscreen intact
-- [ ] T05 (F06; 03, 04) Keep content mounted while collapsed. Done when: chapter and collection selection survive
-- [ ] T13a (F03; 02) Move left handle hit area off the scrollbar
-- [ ] T13b (F07; 02) Menu above sidebars and handles
+- [x] T01 (F01; 07) `stopPropagation` in handle keys, `defaultPrevented` guard in VerseDisplay, ignore modified arrows. Done when: arrows on a handle only resize
+- [x] T02 (F05; 07, 09) No commit on click. Done when: stored width is unchanged after clicking a divider
+- [x] T03 (F02; 03, 04, 08) Rail icons expand and show the item, both sides
+- [x] T04 (F04; 05) Centre responds to its own width. Done when: all controls visible at a 360px centre, fullscreen intact
+- [x] T05 (F06; 03, 04) Keep content mounted while collapsed. Done when: chapter and collection selection survive
+- [x] T13a (F03; 02) Move left handle hit area off the scrollbar (measured: sidebar 0–56px, handle 56–68px)
+- [x] T13b (F07; 02) Menu above sidebars and handles (`lg:z-[46]` over z-40/z-41)
 
 ## P2
-- [ ] T06 (F09; 07) pointerId checks, capture loss, blur
-- [ ] T07 (F10; 07) cancel restores both panels
-- [ ] T08 (F08; 10) focus handoff on toggle
-- [ ] T10 (F12, F14; 04, 10) coarse-pointer target, tab `title`, container thresholds
-- [ ] T11 (F11; 09) no animated jump on load
-- [ ] T14 (F13; 14, 16) behavioural tests
+- [x] T06 (F09; 07) pointerId checks, capture loss, blur
+- [x] T07 (F10; 07) cancel restores both panels
+- [x] T08 (F08; 10) focus handoff on toggle
+- [x] T10 (F12, F14; 04, 10) coarse-pointer target, tab `title`, container thresholds
+- [x] T11 (F11; 09) no animated jump on load
+- [x] T14 (F13; 14, 16) behavioural tests
 
 ## P3
-- [ ] T09 (F16; 07) End key
-- [ ] T12 (F15; 06) align breakpoint
+- [x] T09 (F16; 07) End key
+- [x] T12 (F15; 06) align breakpoint (`64rem`)
 
 ## Verification
-- [ ] Mouse
-- [ ] Trackpad
-- [ ] Touch
-- [ ] Keyboard
-- [ ] Screen reader
-- [ ] Browser resize
-- [ ] Refresh and persistence
-- [ ] All viewports (06)
-- [ ] Browser matrix (12)
-- [ ] Edge cases (13)
-- [ ] Regression list (14)
-- [ ] Performance profile (11)
-- [ ] `npm test`, `tsc`, `lint`, `build` no worse than baseline
+- [x] Mouse (drag, click-without-resize, collapse/restore, persistence)
+- [ ] Trackpad (not separately tested)
+- [ ] Touch (not tested on a real touch device; coarse-pointer CSS not exercised)
+- [x] Keyboard (arrows, Shift step, Home/End, Enter, Escape, focus handoff)
+- [ ] Screen reader (not tested with NVDA/VoiceOver)
+- [x] Browser resize (1280 → 1024 → 1440 → 820 → 375 → 1280 with no overflow)
+- [x] Refresh and persistence (custom widths survive reload)
+- [ ] All viewports (06) — 375, 390, 820, 1024, 1280 and 1440 checked; 320, 360, 414, 480, 768, 1366, 1920, 2560 not individually checked
+- [ ] Browser matrix (12) — Chromium only
+- [ ] Edge cases (13) — subset verified (both large, both collapsed, rail activation, reload, mounted chapter, cancel); the rest still open
+- [ ] Regression list (14) — Playwright covers search, shortcuts, history, parallel mode, translation, routes, mobile drawers; fullscreen, favourites, playlists, collections, sermon outlines, settings and sync were not re-checked
+- [ ] Performance profile (11) — not recorded
+- [x] `npm test`, `tsc`, `lint`, `build` no worse than baseline
+
+## Final results (2026-12-10)
+| Check | Result |
+|---|---|
+| `npm test` | 111/111 pass, 8 files |
+| `npx tsc --noEmit --incremental false` | exit 0 |
+| `npx eslint` on the feature `.ts/.tsx` files | exit 0, 0 errors (2 pre-existing warnings in `VerseDisplay.tsx`) |
+| `npm run build` | success |
+| `npx playwright test` | 54 total: 53 pass, 1 flaky (parallel-mode reload, passes on retry; Chromium, includes 10 sidebar tests) |
 
 ## Release
-- [ ] Update `README.md` and `tasks/todo.md` if behaviour changed
-- [ ] F17: owner decides how this reaches `main`
+- [x] Update `README.md` and `tasks/todo.md` if behaviour changed
+- [ ] F17: owner decides how this reaches `main` (not merged, per instructions)

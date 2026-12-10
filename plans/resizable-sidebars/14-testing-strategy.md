@@ -32,5 +32,5 @@ Search and `/` shortcut, voice search, verse next/previous and arrows, history, 
 Full-repo lint and build were not run during planning.
 
 ## Future tasks
-- [ ] Record lint and build baseline before changing code
-- [ ] T14 behavioural tests
+- [x] Record lint and build baseline before changing code
+- [x] T14 behavioural tests (`tests/e2e/sidebars.spec.ts`, 10 tests)

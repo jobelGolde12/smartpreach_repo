@@ -15,4 +15,6 @@ If these are added, make sure Vitest does not pick up `e2e/*.spec.ts` (its defau
 Splitting `useSidebarState.ts` (over 600 lines) into drag and persistence hooks is **not** recommended as part of these fixes.
 
 ## Future tasks
-- [ ] Create the two files only if D3 is approved
+- [x] Create the two files only if D3 is approved
+
+Created as `playwright.config.ts` and `tests/e2e/*.spec.ts` (the browser suite lives in the existing `tests/` tree).

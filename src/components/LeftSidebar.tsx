@@ -94,10 +94,10 @@ export default function LeftSidebar({
           ${isCollapsed ? 'sidebar-panel-collapsed' : ''}
           w-[85vw] max-w-[320px] lg:w-[var(--left-sidebar-width)] lg:max-w-none
           bg-white dark:bg-zinc-900 border-r border-slate-200 dark:border-zinc-800
-          flex flex-col shrink-0 transition-[width,transform] duration-200
-          lg:translate-x-0 fixed inset-y-0 left-0 z-50 lg:z-40 lg:static
+          flex flex-col shrink-0 overflow-hidden transition-[width,translate,flex-basis] duration-200
+          lg:translate-x-0 fixed top-0 bottom-[calc(68px+env(safe-area-inset-bottom))] left-0 z-50 lg:z-40 lg:static
           ${isMobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
-          h-full pb-[88px] lg:pb-0
+          lg:h-full
         `}
       >
         <div className="h-12 px-3 flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 shrink-0 gap-2">

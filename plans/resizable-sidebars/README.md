@@ -1,6 +1,6 @@
 # Resizable Sidebars Plan
 
-Status: **Planning only. No application code was changed.** Date: 2026-12-09. Baseline: `feature/powerpoint-preaching` @ `0d893b3`.
+Status: **Implemented and verified, not merged.** Planning date: 2026-12-09. Implementation date: 2026-12-10 on `feature/resizable-sidebars`. Baseline: `feature/powerpoint-preaching` @ `0d893b3`. See `19-implementation-checklist.md` for the results and the remaining open checks.
 
 ## Read this first
 The feature **already exists** on this branch (not on `main`). This plan audits it and plans fixes. Do not rebuild it.
@@ -43,6 +43,7 @@ Read 00 and 01, then follow `19-implementation-checklist.md`; each task names it
 - [x] Edge cases, testing, file map, dependencies, risks, checklist
 
 ## Not done (needs a browser or the owner)
-- [ ] Reproduce findings in a browser
-- [ ] Measure layout at the target viewports
-- [ ] Owner decisions D1, D2, D3
+- [x] Reproduce findings in a browser (Playwright, Chromium)
+- [ ] Measure layout at every target viewport (subset measured: 375, 390, 820, 1024, 1280, 1440)
+- [x] Owner decisions D1, D2, D3
+- [ ] F17: owner decides how this reaches `main`

@@ -31,7 +31,7 @@ Tabs lack a `title` while icon-only: sighted mouse users get no tooltip. `tasks/
 A1 (double empty state) is outside this feature.
 
 ## Future tasks
-- [ ] T03 rail activation
-- [ ] T05 preserve content
-- [ ] T08 focus handoff
-- [ ] T10 tab tooltips and thresholds
+- [x] T03 rail activation (rail tab sets the tab and expands)
+- [x] T05 preserve content
+- [x] T08 focus handoff
+- [x] T10 tab tooltips and thresholds
