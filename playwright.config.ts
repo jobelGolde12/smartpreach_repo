@@ -20,7 +20,34 @@ export default defineConfig({
     actionTimeout: 10_000,
     navigationTimeout: 60_000,
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    {
+      name: 'chromium',
+      // The mobile drawer suite needs a touch viewport; it runs in its own projects.
+      testIgnore: /mobile\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'firefox',
+      testMatch: /sidebars\.spec\.ts/,
+      use: { ...devices['Desktop Firefox'] },
+    },
+    {
+      name: 'webkit',
+      testMatch: /sidebars\.spec\.ts/,
+      use: { ...devices['Desktop Safari'] },
+    },
+    {
+      name: 'mobile-chrome',
+      testMatch: /mobile\.spec\.ts/,
+      use: { ...devices['Pixel 7'] },
+    },
+    {
+      name: 'mobile-safari',
+      testMatch: /mobile\.spec\.ts/,
+      use: { ...devices['iPhone 14'] },
+    },
+  ],
   // Reuses a dev server that is already running on the port; otherwise starts one.
   webServer: {
     command: 'npm run dev',

@@ -7,6 +7,9 @@ import { rankedSearch } from '@/lib/searchEngine'
 import { BIBLE_BOOKS } from '@/lib/bibleData'
 import { logger } from '@/lib/logger'
 
+/** Marks the deliberate skip of the local-first search for non-KJV translations. */
+class SkipLocalSearch extends Error {}
+
 async function searchAllSources(
   query: string,
   translation: string = 'kjv',
@@ -17,8 +20,14 @@ async function searchAllSources(
   let localVerses: Awaited<ReturnType<typeof searchVersesLocally>> | null = null
   let localSearchFailed = false
 
+  // The local verse store only holds KJV text, so it can only answer KJV requests. For any
+  // other translation, going local-first would hand back KJV text labelled as that translation
+  // (e.g. the secondary pane in parallel mode showing KJV twice).
+  const useLocalFirst = translation === 'kjv'
+
   // 1. Try local ranked search first
   try {
+    if (!useLocalFirst) throw new SkipLocalSearch()
     localVerses = await searchVersesLocally(query, 50)
     if (localVerses.length > 0) {
       // Map to SearchHit format for ranked search
@@ -49,8 +58,10 @@ async function searchAllSources(
       }
     }
   } catch (error) {
-    localSearchFailed = true
-    logger.warn('verses.local_search_failed', { error: error instanceof Error ? error.message : String(error) })
+    if (!(error instanceof SkipLocalSearch)) {
+      localSearchFailed = true
+      logger.warn('verses.local_search_failed', { error: error instanceof Error ? error.message : String(error) })
+    }
   }
 
   // 2. Try keyword map
@@ -76,7 +87,9 @@ async function searchAllSources(
   // 4. Fallback to the raw local results (reusing the earlier query; only retry
   // when that query itself failed, so the database is never hit twice).
   try {
-    const localResults = localVerses ?? (localSearchFailed ? await searchVersesLocally(query) : [])
+    // Also runs for non-KJV requests, where the local lookup was skipped above, so those
+    // still get a last-resort answer when the remote sources have nothing.
+    const localResults = localVerses ?? (localSearchFailed || !useLocalFirst ? await searchVersesLocally(query) : [])
     if (localResults.length > 0) {
       return {
         verses: localResults.map((v) => ({

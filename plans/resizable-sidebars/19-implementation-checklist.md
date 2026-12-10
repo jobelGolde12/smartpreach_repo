@@ -43,17 +43,17 @@ Status: **implemented and verified on `feature/resizable-sidebars`, 2026-12-10.*
 
 ## Verification
 - [x] Mouse (drag, click-without-resize, collapse/restore, persistence)
-- [ ] Trackpad (not separately tested)
-- [ ] Touch (not tested on a real touch device; coarse-pointer CSS not exercised)
+- [ ] Trackpad (not tested on hardware; continuous 1px drags in the performance test act as a proxy)
+- [x] Touch (emulated) — `tests/e2e/mobile.spec.ts` taps the bottom tabs on Pixel 7 and iPhone 14, checks both drawers and the scrim, and confirms resize handles are absent; a real touch device is still untested
 - [x] Keyboard (arrows, Shift step, Home/End, Enter, Escape, focus handoff)
 - [ ] Screen reader (not tested with NVDA/VoiceOver)
 - [x] Browser resize (1280 → 1024 → 1440 → 820 → 375 → 1280 with no overflow)
 - [x] Refresh and persistence (custom widths survive reload)
 - [ ] All viewports (06) — 375, 390, 820, 1024, 1280 and 1440 checked; 320, 360, 414, 480, 768, 1366, 1920, 2560 not individually checked
-- [ ] Browser matrix (12) — Chromium only
+- [ ] Browser matrix (12) — Chromium, Firefox and WebKit each pass the 10 sidebar tests; Edge, real Safari and iPad landscape remain untested
 - [ ] Edge cases (13) — subset verified (both large, both collapsed, rail activation, reload, mounted chapter, cancel); the rest still open
 - [ ] Regression list (14) — Playwright covers search, shortcuts, history, parallel mode, translation, routes, mobile drawers; fullscreen, favourites, playlists, collections, sermon outlines, settings and sync were not re-checked
-- [ ] Performance profile (11) — not recorded
+- [x] Performance profile (11) — `tests/e2e/performance.spec.ts`: 800 frames during a long-verse drag, median 16.7ms (~60fps), p95 33.4ms, max 133.3ms, 12 frames over 50ms
 - [x] `npm test`, `tsc`, `lint`, `build` no worse than baseline
 
 ## Final results (2026-12-10)
@@ -63,7 +63,15 @@ Status: **implemented and verified on `feature/resizable-sidebars`, 2026-12-10.*
 | `npx tsc --noEmit --incremental false` | exit 0 |
 | `npx eslint` on the feature `.ts/.tsx` files | exit 0, 0 errors (2 pre-existing warnings in `VerseDisplay.tsx`) |
 | `npm run build` | success |
-| `npx playwright test` | 54 total: 53 pass, 1 flaky (parallel-mode reload, passes on retry; Chromium, includes 10 sidebar tests) |
+| `npx playwright test` | 74 total: 72 pass, 1 flaky (parallel-mode reload, passes on retry); Chromium plus Firefox/WebKit sidebar projects and Pixel 7/iPhone 14 mobile projects |
+
+## Cross-browser and touch follow-up (2026-12-10)
+| Check | Result |
+|---|---|
+| `npx playwright test tests/e2e/sidebars.spec.ts --project=firefox --project=webkit` | 20/20 pass |
+| `npx playwright test tests/e2e/mobile.spec.ts` | 10/10 pass (Pixel 7 Chromium, iPhone 14 WebKit) |
+| `npx playwright test tests/e2e/performance.spec.ts` | pass; median 16.7ms, p95 33.4ms, max 133.3ms |
+| Browsers installed | Playwright Firefox 1572 and WebKit 2388 binaries (dev-only, not app dependencies) |
 
 ## Release
 - [x] Update `README.md` and `tasks/todo.md` if behaviour changed
