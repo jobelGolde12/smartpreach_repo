@@ -389,6 +389,7 @@ export default function Home() {
                   </div>
                 )}
                 <Link href="/analytics" className="block px-3 py-2 rounded-lg hover:bg-slate-50 dark:hover:bg-zinc-800 text-sm">Analytics</Link>
+                <Link href="/welcome" className="block px-3 py-2 rounded-lg hover:bg-slate-50 dark:hover:bg-zinc-800 text-sm">About SmartPreach</Link>
               </div>
               <div className="border-t border-slate-100 dark:border-zinc-800 pt-2">
                 <div className="flex gap-1 px-2">

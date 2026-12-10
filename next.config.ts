@@ -22,11 +22,29 @@ const securityHeaders = [
   },
 ];
 
+// First visit: `/` sends browsers without this cookie to the welcome page, and loading
+// the welcome page sets it, so each browser is redirected only until it has seen it.
+const WELCOME_COOKIE = "sp_welcomed";
+const welcomeHeaders = {
+  source: "/welcome",
+  headers: [{ key: "Set-Cookie", value: `${WELCOME_COOKIE}=1; Path=/; Max-Age=31536000; SameSite=Lax` }],
+};
+
 const nextConfig: NextConfig = {
   compress: true,
   poweredByHeader: false,
   reactStrictMode: true,
   turbopack: {},
+  async redirects() {
+    return [
+      {
+        source: "/",
+        missing: [{ type: "cookie", key: WELCOME_COOKIE }],
+        destination: "/welcome",
+        permanent: false,
+      },
+    ];
+  },
   // eslint and typescript checks enforced in CI; keep build fast locally
   async headers() {
     // In development, do NOT send immutable cache headers — they hide HMR updates behind browser cache.
@@ -36,6 +54,7 @@ const nextConfig: NextConfig = {
           source: "/(.*)",
           headers: securityHeaders,
         },
+        welcomeHeaders,
       ];
     }
     return [
@@ -43,6 +62,7 @@ const nextConfig: NextConfig = {
         source: "/(.*)",
         headers: securityHeaders,
       },
+      welcomeHeaders,
       {
         source: "/(.*)\\.(js|css|woff2)",
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],

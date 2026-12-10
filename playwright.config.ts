@@ -15,6 +15,11 @@ export default defineConfig({
   outputDir: 'test-results',
   use: {
     baseURL: BASE_URL,
+    // Tests start as a returning visitor, so `/` opens the app instead of the welcome page.
+    storageState: {
+      cookies: [{ name: 'sp_welcomed', value: '1', domain: new URL(BASE_URL).hostname, path: '/', expires: -1, httpOnly: false, secure: false, sameSite: 'Lax' }],
+      origins: [],
+    },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     actionTimeout: 10_000,
