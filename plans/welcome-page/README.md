@@ -8,7 +8,9 @@ one year). Configured in `next.config.ts`; Playwright starts with the cookie set
 
 Documents: 01 analysis, 02 content, 03 design, 04 journey, 05 components,
 06 responsive, 07 animation, 08 accessibility, 09 performance, 10 verification,
-11 reference analysis, 12 hero image art direction.
+11 reference analysis, 12 hero image art direction, 15 hero recomposition,
+16 verse reveal, 17 pointer interaction, 18 mobile interaction, 19 animation performance,
+20 visual verification.
 
 ## Files
 Create: `app/welcome/page.tsx`, `src/components/welcome/{VerseConsole,SpokenReference,PulpitToScreen}.tsx`,

@@ -72,15 +72,16 @@
   .header { padding-inline: 0.75rem; }
 }
 
-/* Hero: the headline is the object; the cut-out interrupts it. */
+/* Hero: the headline and the cut-out are two halves of one composition. */
 .hero { padding-block: clamp(1.5rem, 4vw, 3rem) clamp(2.5rem, 6vw, 4.5rem); }
 .heroStage { position: relative; container-type: inline-size; }
-.headline { font-size: clamp(2.5rem, 14.5cqi, 4.25rem); line-height: 0.92; letter-spacing: -0.02em; text-transform: uppercase; }
+/* The type always sits above the cut-out, so the image can overlap it without hiding a word. */
+.headline { position: relative; z-index: 3; font-size: clamp(2.5rem, 14.5cqi, 4.25rem); line-height: 0.92; letter-spacing: -0.02em; text-transform: uppercase; }
 .headline .line { display: block; }
 .headline .sans { font-family: var(--sans); font-weight: 800; }
 .headline .serif { font-family: var(--serif); font-weight: 400; letter-spacing: 0.01em; }
 
-.cutout { display: block; position: relative; z-index: 2; width: 58%; margin: -1.25rem 0 0 auto; rotate: 3deg; pointer-events: none; }
+.cutout { display: block; position: relative; z-index: 2; width: 82%; max-width: 22rem; margin: -2rem 0 0 auto; rotate: 3deg; pointer-events: none; }
 .cutout img {
   display: block; width: 100%; height: auto;
   filter: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(0 14px 16px rgb(15 23 42 / 0.28));
@@ -106,10 +107,14 @@
 }
 
 @media (min-width: 48rem) {
-  .headline { font-size: 10cqi; }
+  .heroStage { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .headline { grid-area: 1 / 1; font-size: 10cqi; }
   .headline .line:nth-child(2) { padding-left: 0.6em; }
   .headline .line:nth-child(4) { padding-left: 0.25em; }
-  .cutout { position: absolute; top: -3%; left: 54%; width: 28%; margin: 0; rotate: 4deg; }
+  /* Same cell as the headline: the taller item sets the hero height, so the image
+     scales the composition instead of being parked inside it. Flush to the right
+     margin, tilted so its clear corner swings in behind the last word. */
+  .cutout { grid-area: 1 / 1; width: 45%; max-width: none; margin: -1.5rem 0 0 auto; rotate: -3.5deg; }
   .support { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 2.5rem; align-items: center; }
   .figures { justify-content: flex-end; }
 }
@@ -127,6 +132,56 @@
   .tickerList { flex-wrap: wrap; padding-inline: var(--gutter); max-width: var(--wide); margin-inline: auto; }
   .tickerList[aria-hidden="true"] { display: none; }
 }
+
+/* Verse reveal: a frame of ink that lifts the passage under the pointer. */
+.reveal { width: 100%; max-width: var(--wide); margin-inline: auto; padding-inline: var(--gutter); padding-block: clamp(3.5rem, 8vw, 6rem); }
+.revealIntro { max-width: 44rem; }
+.frameHint { display: flex; align-items: center; gap: 1rem; margin-top: clamp(1.75rem, 3vw, 2.75rem); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); }
+.frameHint::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.hintTouch { display: none; }
+@media (hover: none) { .hintHover { display: none; } .hintTouch { display: inline; } }
+
+.frame {
+  --band: #0f172a; --band-ink: #f8fafc; --band-soft: #94a3b8;
+  --mx: 50%; --my: 50%; --mr: 0px; --mop: 0; --px: 0px; --py: 0px;
+  position: relative; isolation: isolate; overflow: hidden;
+  display: grid; justify-items: start; align-items: center;
+  min-height: clamp(19rem, 32vw, 27rem);
+  margin-top: 0.75rem;
+  padding: clamp(1.75rem, 5vw, 4rem);
+  background: var(--band); color: var(--band-ink);
+}
+:global(.dark) .frame { --band: #17171d; --band-soft: #a1a1aa; }
+.frameBody { width: 100%; max-width: 34rem; transform: translate3d(var(--px), var(--py), 0); }
+.frameGhost { opacity: 0.16; }
+.frameRef { margin-bottom: 1rem; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--band-soft); }
+.frameVerse { font-family: var(--serif); font-size: clamp(1.375rem, 2.6vw, 2.125rem); line-height: 1.35; text-wrap: pretty; }
+.veil {
+  position: absolute; inset: 0; z-index: 2;
+  display: grid; justify-items: start; align-items: center;
+  padding: inherit; opacity: var(--mop);
+  -webkit-mask-image: radial-gradient(circle var(--mr) at var(--mx) var(--my), #000 68%, transparent 100%);
+  mask-image: radial-gradient(circle var(--mr) at var(--mx) var(--my), #000 68%, transparent 100%);
+  pointer-events: none;
+}
+.frame[data-open="true"] .veil { opacity: 1; -webkit-mask-image: none; mask-image: none; }
+.frameFoot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem; margin-top: 1rem; }
+.frameToggle { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding-inline: 1.125rem; border: 1px solid var(--line); border-radius: 999px; font-size: 0.8125rem; font-weight: 600; }
+@media (hover: hover) { .frameToggle:hover { background: var(--tint); } }
+.frameToggle:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.frameMeta { font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--soft); }
+
+/* The verse is never only reachable by pointing: it is text in the document, and it is
+   shown outright when motion is unwanted, or when no script runs at all. */
+@media (prefers-reduced-motion: reduce) {
+  .veil { opacity: 1; -webkit-mask-image: none; mask-image: none; }
+  .frameBody { transform: none; }
+  .frameToggle { display: none; }
+}
+@media (scripting: none) {
+  .veil { opacity: 1; -webkit-mask-image: none; mask-image: none; }
+}
+
 .console { min-width: 0; }
 .console .screen { padding-bottom: calc(6% + 1.5rem); }
 .screen {

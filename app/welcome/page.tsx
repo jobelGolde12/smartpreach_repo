@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { BookOpen, Play } from 'lucide-react'
 import VerseConsole from '@/components/welcome/VerseConsole'
+import VerseReveal from '@/components/welcome/VerseReveal'
 import SpokenReference from '@/components/welcome/SpokenReference'
 import PulpitToScreen from '@/components/welcome/PulpitToScreen'
 import { TRANSLATIONS } from '@/lib/translations'
@@ -128,6 +129,17 @@ export default function WelcomePage() {
             ))}
           </div>
         </div>
+
+        <section id="reveal" className={styles.reveal} aria-labelledby="reveal-heading">
+          <div className={styles.revealIntro}>
+            <h2 id="reveal-heading" className={styles.h2}>Find it under your hand</h2>
+            <p className={styles.lead}>
+              The passage comes up while you are still speaking. Sweep the frame below to read one
+              the way your congregation will.
+            </p>
+          </div>
+          <VerseReveal />
+        </section>
 
         <section id="ask" className={styles.section} aria-labelledby="ask-heading">
           <div>
