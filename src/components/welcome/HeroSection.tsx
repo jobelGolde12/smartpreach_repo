@@ -1,3 +1,4 @@
+import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowDown, Play } from 'lucide-react'
 import { TRANSLATIONS } from '@/lib/translations'
@@ -9,6 +10,16 @@ export default function HeroSection() {
   return (
     <section className={styles.hero} aria-labelledby="hero-heading">
       <div className={styles.heroStage}>
+        <div className={styles.heroBg} aria-hidden="true">
+          <Image
+            src="/welcome/hero-bg.jpeg"
+            alt=""
+            fill
+            priority
+            sizes="(min-width: 76rem) 1216px, 100vw"
+            className={styles.heroBgImg}
+          />
+        </div>
         <h1 id="hero-heading" className={styles.headline}>
           <span className={`${styles.line} ${styles.sans}`}>Find the</span>
           <span className={`${styles.line} ${styles.serif}`}>Verse</span>

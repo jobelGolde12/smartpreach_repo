@@ -58,11 +58,25 @@
   .textLink:hover { text-decoration-color: currentColor; }
 }
 
-/* Hero: the headline and the cut-out are two halves of one composition. */
+/* Hero: photo backdrop, centred type, cut-out in front. */
 .hero { padding-block: clamp(1.5rem, 4vw, 3rem) clamp(2.5rem, 6vw, 4.5rem); }
-.heroStage { position: relative; container-type: inline-size; }
-/* The type always sits above the cut-out, so the image can overlap it without hiding a word. */
-.headline { position: relative; z-index: 3; font-size: clamp(2.5rem, 14.5cqi, 4.25rem); line-height: 0.92; letter-spacing: -0.02em; text-transform: uppercase; }
+.heroStage {
+  position: relative; container-type: inline-size; isolation: isolate;
+  padding: clamp(2.5rem, 6vw, 4rem) clamp(1rem, 3vw, 2.5rem);
+  color: #fff; text-align: center;
+}
+.heroBg { position: absolute; inset: 0; z-index: 0; overflow: hidden; background: #1c1a16; }
+.heroBg::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgb(15 15 12 / 0.58), rgb(15 15 12 / 0.7));
+}
+.heroBgImg { object-fit: cover; object-position: 50% 38%; }
+/* The headline sits behind the cut-out, which overlaps it from the front. */
+.headline {
+  position: relative; z-index: 1;
+  font-size: clamp(2.5rem, 14.5cqi, 4.25rem); line-height: 0.92; letter-spacing: -0.02em; text-transform: uppercase;
+  text-shadow: 0 2px 28px rgb(0 0 0 / 0.45);
+}
 .headline .line { display: block; }
 .headline .sans { font-family: var(--sans); font-weight: 800; }
 .headline .serif { font-family: var(--serif); font-weight: 400; letter-spacing: 0.01em; }
@@ -93,14 +107,11 @@
 }
 
 @media (min-width: 48rem) {
-  .heroStage { display: grid; grid-template-columns: minmax(0, 1fr); }
-  .headline { grid-area: 1 / 1; font-size: 10cqi; }
-  .headline .line:nth-child(2) { padding-left: 0.6em; }
-  .headline .line:nth-child(4) { padding-left: 0.25em; }
-  /* Same cell as the headline: the taller item sets the hero height, so the image
-     scales the composition instead of being parked inside it. Flush to the right
-     margin, tilted so its clear corner swings in behind the last word. */
-  .cutout { grid-area: 1 / 1; width: 45%; max-width: none; margin: -1.5rem 0 0 auto; rotate: -3.5deg; }
+  .heroStage { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; min-height: clamp(30rem, 48vw, 40rem); }
+  .headline { grid-area: 1 / 1; justify-self: center; padding-bottom: 3.5rem; font-size: 8.75cqi; }
+  /* Same cell as the headline, in front of it. Tucked to the lower right, tilted,
+     so its clear corner overlaps the end of the lines. */
+  .cutout { grid-area: 1 / 1; justify-self: end; align-self: end; width: 33%; max-width: none; margin: 0 -0.5rem -1rem auto; rotate: -3.5deg; }
   .support { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 2.5rem; align-items: center; }
   .figures { justify-content: flex-end; }
 }
