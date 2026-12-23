@@ -73,7 +73,7 @@ Static prerender stays. Client components only where there is interaction. Trans
 - [x] `npm run lint` (0 errors, 5 older warnings), `npm run build`, `npm test` (111 passed)
 - [x] Playwright (Chromium): first visit redirect, overflow at every width, mobile menu, ticker pause,
       reduced motion, server HTML hides nothing for reveals
-- [ ] Look at light and dark on desktop and phone (screenshots in `tmp-qa/welcome-*.png`)
+- [x] Look at light and dark on desktop and phone (screenshots in `tmp-qa/welcome-*.png`)
 
 ## Known limits
 - Without JavaScript the page stays on the `app/loading.tsx` state: Next sends the content in a
