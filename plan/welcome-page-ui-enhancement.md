@@ -43,19 +43,8 @@ Repo-wide lint fails only on generated files in `playwright-report/`.
 
 ## Images and video
 - Keep the existing hero cut-out (made for this page, `12-image-art-direction.md`).
-- Later addition (same day): three Pexels photos of Philippine street life, stored under
-  `public/images/welcome/`. Pexels license allows free use; no attribution is required.
-  - `welcome-manila-street.jpg` (Pexels 15282613): main photo in `CommunitySection` (`#church`).
-  - `welcome-food-stall.jpg` (Pexels 37501661): second photo in `CommunitySection`.
-  - `welcome-jeepney.jpg` (Pexels 37421131): background of the closing CTA, under a dark overlay.
-  - New `CommunitySection` sits after `PulpitToScreen`, before `FeatureSection`. The navbar has a
-    `For the church` link to `#church`. Nav links stay on one line from 768px up (smaller gap and
-    type between 48rem and 60rem).
-- Broken links from the media list (all return 404, so not used):
-  Unsplash `photo-1706461688584-0b8e7a7d1c1e`, Unsplash `photo-1694263242194-1c9f4c8b1f4e`,
-  Pexels photo 37105835, Pexels video 36724809, Pexels video 35958101.
-- No video on the page yet. The page uses a hero cut-out and a photo-backed CTA instead.
-- `CommunitySection` has no fake claims: headings and captions only describe the photos and who the app is for.
+- No new stock imagery. No video: the Mixkit Bible clips checked are licensed for personal use only.
+  A clip of the church's own services would be the better addition later.
 
 ## Dependencies
 - Add `motion`.

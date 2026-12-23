@@ -11,7 +11,6 @@ import page from './welcome.module.css'
 const LINKS = [
   { id: 'ask', label: 'Try it' },
   { id: 'pulpit-to-screen', label: 'How it works' },
-  { id: 'church', label: 'For the church' },
   { id: 'prepare', label: 'Before Sunday' },
 ]
 

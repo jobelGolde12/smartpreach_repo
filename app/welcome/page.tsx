@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
 import CapabilityTicker from '@/components/welcome/CapabilityTicker'
-import CommunitySection from '@/components/welcome/CommunitySection'
 import CtaSection from '@/components/welcome/CtaSection'
 import FeatureSection from '@/components/welcome/FeatureSection'
 import HeroSection from '@/components/welcome/HeroSection'
@@ -73,7 +72,6 @@ export default function WelcomePage() {
           </section>
 
           <PulpitToScreen />
-          <CommunitySection />
           <FeatureSection />
           <ShortcutsSection />
           <CtaSection />
