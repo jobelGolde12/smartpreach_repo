@@ -10,3 +10,6 @@ export const VERSES = {
 } as const
 
 export type Reference = keyof typeof VERSES
+
+/** Theme words shown on the welcome page. */
+export const THEMES = ['love', 'faith', 'hope', 'grace', 'peace', 'salvation', 'prayer', 'strength', 'wisdom']

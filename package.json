@@ -19,6 +19,7 @@
     "@libsql/client": "^0.17.0",
     "@meshesha/pptxjs": "^2.0.0",
     "lucide-react": "^0.562.0",
+    "motion": "^15.0.3",
     "next": "16.1.1",
     "react": "19.2.3",
     "react-dom": "19.2.3"
