@@ -235,6 +235,34 @@ export async function createSermon(title: string, date?: string, series?: string
   const r = await db.execute({ sql: `INSERT INTO sermons (title,date,series) VALUES (?,?,?)`, args: [title, date || null, series || null] })
   return { success: true, id: Number(r.lastInsertRowid) }
 }
+export async function createSermonWithPoints(
+  title: string,
+  points: Array<{ title?: string; body?: string; verse_reference?: string }>,
+  date?: string,
+  series?: string
+) {
+  const db = getTursoClient(); if (!db) return { success: false }
+  try {
+    const r = await db.execute({
+      sql: `INSERT INTO sermons (title,date,series) VALUES (?,?,?)`,
+      args: [title, date || null, series || null],
+    })
+    const sermonId = Number(r.lastInsertRowid)
+    if (points.length > 0) {
+      await db.batch(
+        points.map((p, i) => ({
+          sql: `INSERT INTO outline_points (sermon_id,parent_id,position,title,body,verse_reference) VALUES (?,?,?,?,?,?)`,
+          args: [sermonId, null, i, p.title || null, p.body || null, p.verse_reference || null],
+        })),
+        'write'
+      )
+    }
+    return { success: true, id: sermonId }
+  } catch (error) {
+    console.error('Error creating sermon with points:', error)
+    return { success: false }
+  }
+}
 export async function listSermons() {
   const db = getTursoClient(); if (!db) return []
   const r = await db.execute({ sql: `SELECT * FROM sermons ORDER BY updated_at DESC`, args: [] })
